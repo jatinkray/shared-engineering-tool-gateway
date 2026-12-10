@@ -21,6 +21,9 @@ dependencies = [
   "structlog>=24.1,<26.0",
   # Real tool backends (Gitea, Meilisearch) are called over HTTP.
   "httpx>=0.27,<1.0",
+  # Audit sink (AUDIT_BACKEND=postgres, the default). psycopg-pool provides the connection pool.
+  "psycopg[binary]>=3.2,<4.0",
+  "psycopg-pool>=3.2,<4.0",
 ]
 
 [project.scripts]

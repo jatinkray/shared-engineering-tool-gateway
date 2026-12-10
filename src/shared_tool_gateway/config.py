@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 _BACKENDS = {"sample", "real"}
+_AUDIT_BACKENDS = {"postgres", "jsonl"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,7 +16,10 @@ class Settings:
     log_level: str = "INFO"
     host: str = "127.0.0.1"
     port: int = 8000
+    # Dataclass default is jsonl so tests stay file-based; from_env defaults to postgres.
+    audit_backend: str = "jsonl"
     audit_log_path: str = "./var/invocations.jsonl"
+    audit_database_url: str = field(default="", repr=False)
     # "sample" serves packaged fixtures; "real" calls Gitea and Meilisearch over HTTP.
     tool_backend: str = "sample"
     tool_http_timeout: float = 5.0
@@ -35,6 +39,9 @@ class Settings:
             raise ValueError("PORT must be an integer") from exc
         if not 1 <= port <= 65535:
             raise ValueError("PORT must be between 1 and 65535")
+        audit_backend = os.getenv("AUDIT_BACKEND", "postgres").strip().lower()
+        if audit_backend not in _AUDIT_BACKENDS:
+            raise ValueError("AUDIT_BACKEND must be 'postgres' or 'jsonl'")
         audit_log_path = os.getenv("AUDIT_LOG_PATH", "./var/invocations.jsonl").strip()
         if not audit_log_path:
             raise ValueError("AUDIT_LOG_PATH must not be empty")
@@ -52,7 +59,9 @@ class Settings:
             log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
             host=os.getenv("HOST", "127.0.0.1"),
             port=port,
+            audit_backend=audit_backend,
             audit_log_path=audit_log_path,
+            audit_database_url=_secret("AUDIT_DATABASE_URL"),
             tool_backend=tool_backend,
             tool_http_timeout=timeout,
             gitea_url=os.getenv("GITEA_URL", "").strip().rstrip("/"),
@@ -62,6 +71,8 @@ class Settings:
             meili_key=os.getenv("MEILI_KEY", "").strip(),
             meili_index=os.getenv("MEILI_INDEX", "documentation").strip(),
         )
+        if audit_backend == "postgres" and not settings.audit_database_url:
+            raise ValueError("AUDIT_BACKEND=postgres requires AUDIT_DATABASE_URL")
         if tool_backend == "real":
             # Fail at startup, not on the first tool call, when the real backend is half-configured.
             missing = [

@@ -17,7 +17,7 @@ from starlette.routing import Mount, Route
 from starlette.types import Receive, Scope, Send
 
 from . import __version__
-from .audit import JsonlAuditSink
+from .audit import AuditSink, build_audit_sink
 from .config import Settings
 from .logging_config import bind_request_id, bind_transport, configure_logging
 from .mcp_server import build_mcp_server
@@ -120,13 +120,13 @@ def _outcome_response(outcome: InvocationOutcome) -> JSONResponse | dict[str, An
 def create_app(
     settings: Settings | None = None,
     registry: ToolRegistry | None = None,
-    audit_sink: JsonlAuditSink | None = None,
+    audit_sink: AuditSink | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     configure_logging(settings.log_level)
     configure_telemetry()
     tool_registry = registry or build_default_registry(settings=settings)
-    sink = audit_sink or JsonlAuditSink(settings.audit_log_path)
+    sink = audit_sink or build_audit_sink(settings)
     service = GatewayService(tool_registry, sink)
 
     # Stateless streamable HTTP: each MCP request is self-contained, so no session state is kept.

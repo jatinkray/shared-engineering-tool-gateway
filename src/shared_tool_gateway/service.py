@@ -17,7 +17,7 @@ from uuid import uuid4
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from .audit import JsonlAuditSink
+from .audit import AuditSink
 from .registry import ResourceNotFoundError, ToolRegistry
 from .telemetry import InvocationTelemetry, current_trace_id
 
@@ -57,7 +57,7 @@ class GatewayService:
     def __init__(
         self,
         registry: ToolRegistry,
-        sink: JsonlAuditSink,
+        sink: AuditSink,
         telemetry: InvocationTelemetry | None = None,
     ) -> None:
         self._registry = registry

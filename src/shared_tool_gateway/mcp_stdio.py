@@ -11,7 +11,7 @@ from __future__ import annotations
 import anyio
 from mcp.server.stdio import stdio_server
 
-from .audit import JsonlAuditSink
+from .audit import build_audit_sink
 from .config import Settings
 from .logging_config import bind_transport, configure_logging
 from .mcp_server import build_mcp_server
@@ -27,7 +27,7 @@ async def _serve() -> None:
     bind_transport("mcp-stdio")
     configure_telemetry()
     registry = build_default_registry(settings=settings)
-    service = GatewayService(registry, JsonlAuditSink(settings.audit_log_path))
+    service = GatewayService(registry, build_audit_sink(settings))
     server = build_mcp_server(service, registry)
     try:
         async with stdio_server() as (read_stream, write_stream):

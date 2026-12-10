@@ -18,6 +18,8 @@ All notable changes to this project are documented here. The format follows
   (documentation search), with the same names and input schemas as the sample backend.
 - `compose.yaml` runs the gateway on seeded Gitea and Meilisearch, with telemetry ingested by parqtel.
 - Opt-in integration tests against the compose stack (`pytest -m integration`).
+- A Meilisearch preseed (`compose/seed/documentation.json`): 40 fictional documents with ranked searchable
+  fields, synonyms, and typo tolerance, plus end-to-end documentation search tests against it.
 - A `faults` compose profile with WireMock stubs for upstream 5xx, 429, timeouts, connection resets, and
   non-JSON bodies, and integration tests asserting each becomes a 502 envelope.
 - `OTEL_LOGS_EXPORTER` exports log lines as OpenTelemetry log records, redacted like stderr and carrying the

@@ -1,8 +1,9 @@
-"""One-shot seed for the local compose stack. Safe to rerun: existing records are skipped.
+"""One-shot seed for the local compose stack. Safe to rerun.
 
-Loads the gateway's packaged sample data into Gitea (org, repositories, branches, work-item issues)
-and Meilisearch (documentation index), then writes a Gitea API token to /shared/gitea_token for the
-gateway. All data is fictional. Standard library only, so it runs in a plain python image.
+Loads the gateway's packaged sample data into Gitea (org, repositories, branches, work-item issues),
+loads the documentation preseed (index settings plus documents) into Meilisearch, then writes a
+Gitea API token to /shared/gitea_token for the gateway. All data is fictional. Standard library
+only, so it runs in a plain python image.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ ADMIN_PASSWORD = os.environ["GITEA_ADMIN_PASSWORD"]
 ORG = os.environ.get("GITEA_ORG", "engineering")
 INDEX = os.environ.get("MEILI_INDEX", "documentation")
 DATA = Path(os.environ.get("SEED_DATA", "/seed/sample_data.json"))
+DOCS = Path(os.environ.get("SEED_DOCS", "/seed/documentation.json"))
 TOKEN_FILE = Path(os.environ.get("TOKEN_FILE", "/shared/gitea_token"))
 WORK_ITEM_REPO = "work-items"
 STATUS_COLORS = {"To Do": "#6c757d", "In Progress": "#0d6efd", "Done": "#198754"}
@@ -156,31 +158,51 @@ def seed_gitea(data: dict[str, Any]) -> None:
         ok(status)
 
 
-def seed_meili(data: dict[str, Any]) -> None:
-    auth = {"Authorization": f"Bearer {MEILI_KEY}"}
-    # Adding documents by primary key replaces existing ones, so a rerun converges.
-    status, task = call(
-        "POST", f"{MEILI}/indexes/{INDEX}/documents?primaryKey=id", data["documentation"], auth
-    )
-    ok(status, 202)
+def _meili_task(auth: dict[str, str], task: dict[str, Any], what: str) -> None:
+    """Wait for one Meilisearch task; Meilisearch applies writes asynchronously."""
     for _ in range(60):
-        status, state = call("GET", f"{MEILI}/tasks/{task['taskUid']}", headers=auth)
+        _, state = call("GET", f"{MEILI}/tasks/{task['taskUid']}", headers=auth)
         if state and state.get("status") == "succeeded":
             return
         if state and state.get("status") == "failed":
-            sys.exit("seed failed: Meilisearch rejected the documentation documents")
+            sys.exit(f"seed failed: Meilisearch rejected the {what}")
         time.sleep(1)
-    sys.exit("seed failed: Meilisearch indexing did not finish in 60s")
+    sys.exit(f"seed failed: Meilisearch did not finish the {what} in 60s")
+
+
+def seed_meili(preseed: dict[str, Any]) -> None:
+    auth = {"Authorization": f"Bearer {MEILI_KEY}"}
+    index = f"{MEILI}/indexes/{INDEX}"
+    status, task = call("POST", f"{MEILI}/indexes", {"uid": INDEX, "primaryKey": "id"}, auth)
+    ok(status, 202)
+    # An existing index makes this task fail with index_already_exists; that is the rerun case.
+    for _ in range(60):
+        _, state = call("GET", f"{MEILI}/tasks/{task['taskUid']}", headers=auth)
+        if state and state.get("status") in ("succeeded", "failed"):
+            break
+        time.sleep(1)
+    # Settings first, so documents are indexed with the final ranking and synonyms.
+    status, task = call("PATCH", f"{index}/settings", preseed["settings"], auth)
+    ok(status, 202)
+    _meili_task(auth, task, "index settings")
+    # Replace the whole set, so a document removed from the preseed file leaves the index too.
+    status, task = call("DELETE", f"{index}/documents", headers=auth)
+    ok(status, 202)
+    _meili_task(auth, task, "document reset")
+    status, task = call("POST", f"{index}/documents", preseed["documents"], auth)
+    ok(status, 202)
+    _meili_task(auth, task, "documentation documents")
 
 
 def main() -> None:
     data = json.loads(DATA.read_text(encoding="utf-8"))
+    preseed = json.loads(DOCS.read_text(encoding="utf-8"))
     seed_gitea(data)
     gitea_token()
-    seed_meili(data)
+    seed_meili(preseed)
     print(
         f"seeded {len(data['repositories'])} repositories, {len(data['work_items'])} work items, "
-        f"{len(data['documentation'])} documents"
+        f"{len(preseed['documents'])} documents"
     )
 
 

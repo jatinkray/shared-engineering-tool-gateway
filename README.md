@@ -257,10 +257,10 @@ The audit directory is mounted so invocation records persist outside the disposa
 |---|---|---|
 | `gateway` | 8000 | This service, REST and MCP |
 | `gitea` | 3000 | Repositories, branches, and work items (issues in `engineering/work-items`, titled `WI-1234: ...`) |
-| `meilisearch` | 7700 | Documentation search, with typo tolerance |
+| `meilisearch` | 7700 | Documentation search over 40 seeded documents, with typo tolerance and synonyms (`k8s`, `cve`, `otel`, `pr`) |
 | `parqtel` | 8080 | OpenTelemetry ingestion and storage for traces, metrics, and logs; web UI at `/ui`, PromQL at `/api/v1/query` |
 | `grafana` | 3001 | The provisioned **Shared Tool Gateway** dashboard (home page, anonymous read-only); admin login `admin` |
-| `seed` | none | One-shot: loads the sample data into Gitea and Meilisearch, writes a read-only Gitea token |
+| `seed` | none | One-shot: loads sample data into Gitea and `compose/seed/documentation.json` into Meilisearch, writes a read-only Gitea token |
 
 ```bash
 docker compose up -d --build
@@ -274,11 +274,19 @@ The seed is idempotent, so `docker compose run --rm seed` is safe to rerun. Cred
 override them by copying `compose.env.example` to `.env`. The gateway reads its Gitea token from a read-only
 shared volume, not from an environment variable.
 
+`compose/seed/documentation.json` is the Meilisearch preseed: index settings (searchable fields in rank order,
+synonyms, typo tolerance) and 40 fictional engineering documents. The seed applies the settings, then replaces
+the whole document set, so editing the file and rerunning the seed leaves the index matching it exactly.
+
 Integration tests run against this stack and are skipped otherwise, so CI never needs it:
 
 ```bash
 GATEWAY_URL=http://localhost:8000 PARQTEL_URL=http://localhost:8080 pytest -m integration
 ```
+
+`tests/test_e2e_documentation.py` runs documentation search end to end through the gateway: ranking on the
+seeded corpus, synonyms, typos, limits, validation, result shape, and REST/MCP parity. Its expected ids come
+from the preseed file.
 
 ### Grafana dashboard
 

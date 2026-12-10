@@ -1,0 +1,502 @@
+{
+  "settings": {
+    "searchableAttributes": [
+      "title",
+      "tags",
+      "summary",
+      "content"
+    ],
+    "displayedAttributes": [
+      "id",
+      "title",
+      "summary",
+      "content",
+      "tags"
+    ],
+    "filterableAttributes": [
+      "tags"
+    ],
+    "synonyms": {
+      "k8s": [
+        "kubernetes"
+      ],
+      "kubernetes": [
+        "k8s"
+      ],
+      "cve": [
+        "vulnerability"
+      ],
+      "vulnerability": [
+        "cve"
+      ],
+      "otel": [
+        "opentelemetry"
+      ],
+      "opentelemetry": [
+        "otel"
+      ],
+      "postmortem": [
+        "post-incident review"
+      ],
+      "post-incident review": [
+        "postmortem"
+      ],
+      "pr": [
+        "pull request"
+      ],
+      "pull request": [
+        "pr"
+      ]
+    },
+    "typoTolerance": {
+      "enabled": true,
+      "minWordSizeForTypos": {
+        "oneTypo": 4,
+        "twoTypos": 8
+      }
+    }
+  },
+  "documents": [
+    {
+      "id": "DOC-001",
+      "title": "Service health checks",
+      "summary": "Guidance for implementing readiness and liveness endpoints in services.",
+      "content": "Readiness indicates whether an instance can accept traffic. Liveness indicates whether it should be restarted. Keep probes lightweight and avoid dependency cascades.",
+      "tags": [
+        "health",
+        "kubernetes",
+        "operations"
+      ]
+    },
+    {
+      "id": "DOC-002",
+      "title": "CI pipeline conventions",
+      "summary": "Shared conventions for build, unit test, and artifact stages.",
+      "content": "Every change should run formatting, static checks, unit tests, and a repeatable build. Publish immutable versioned artifacts from protected branches.",
+      "tags": [
+        "ci",
+        "build",
+        "testing",
+        "delivery"
+      ]
+    },
+    {
+      "id": "DOC-003",
+      "title": "Secrets handling guide",
+      "summary": "Rules for keeping credentials out of source code and logs.",
+      "content": "Never commit credentials or include secret values in invocation logs. Prefer a managed secret store and rotate credentials on a defined schedule.",
+      "tags": [
+        "security",
+        "secrets",
+        "logging"
+      ]
+    },
+    {
+      "id": "DOC-004",
+      "title": "Repository branching strategy",
+      "summary": "Branch naming and review expectations for engineering repositories.",
+      "content": "Use main for releasable code, short-lived feature branches for changes, and reviewed pull requests for merges.",
+      "tags": [
+        "git",
+        "repository",
+        "branching"
+      ]
+    },
+    {
+      "id": "DOC-005",
+      "title": "Incident response handover",
+      "summary": "How to capture operational context during an incident handover.",
+      "content": "Record customer impact, current mitigations, owners, outstanding actions, and the next update time. Keep timelines factual.",
+      "tags": [
+        "incident",
+        "operations",
+        "handover"
+      ]
+    },
+    {
+      "id": "DOC-006",
+      "title": "Kubernetes readiness probe tuning",
+      "summary": "Choosing probe intervals, thresholds, and timeouts for readiness checks.",
+      "content": "Set initialDelaySeconds from measured startup time. A readiness probe that times out under load removes healthy pods; keep the handler cheap and give it its own timeout.",
+      "tags": [
+        "kubernetes",
+        "health",
+        "probes"
+      ]
+    },
+    {
+      "id": "DOC-007",
+      "title": "Liveness probe anti-patterns",
+      "summary": "Liveness checks that restart healthy services and how to avoid them.",
+      "content": "Never call downstream dependencies from a liveness handler. A database outage should fail readiness, not trigger a restart storm across every pod.",
+      "tags": [
+        "kubernetes",
+        "health",
+        "reliability"
+      ]
+    },
+    {
+      "id": "DOC-008",
+      "title": "Release versioning policy",
+      "summary": "How services choose and publish semantic versions.",
+      "content": "Use semantic versioning. A breaking API change bumps the major version. Tag releases from main and let the release pipeline publish artifacts and container images.",
+      "tags": [
+        "release",
+        "versioning",
+        "delivery"
+      ]
+    },
+    {
+      "id": "DOC-009",
+      "title": "Container image hardening",
+      "summary": "Baseline for building and running service containers.",
+      "content": "Build in a multi-stage Dockerfile, run as a non-root user, add a HEALTHCHECK, and scan the image for CRITICAL and HIGH vulnerabilities before it is published.",
+      "tags": [
+        "containers",
+        "security",
+        "docker"
+      ]
+    },
+    {
+      "id": "DOC-010",
+      "title": "Dependency vulnerability scanning",
+      "summary": "Scanning third-party packages for known CVEs in CI.",
+      "content": "Run a dependency audit on every pull request. Fail the build on known vulnerabilities with a fix available, and record accepted risks with an expiry date.",
+      "tags": [
+        "security",
+        "ci",
+        "dependencies"
+      ]
+    },
+    {
+      "id": "DOC-011",
+      "title": "Structured logging standard",
+      "summary": "Required fields and format for service logs.",
+      "content": "Emit one JSON object per line with timestamp, level, logger, and event. Carry a request id on every line of a request so logs can be correlated across services.",
+      "tags": [
+        "logging",
+        "observability",
+        "operations"
+      ]
+    },
+    {
+      "id": "DOC-012",
+      "title": "Distributed tracing with OpenTelemetry",
+      "summary": "Instrumenting services with spans and propagating trace context.",
+      "content": "Create a span per inbound request and per outbound call. Propagate the W3C traceparent header and record the trace id on audit records so logs and traces join on one key.",
+      "tags": [
+        "tracing",
+        "observability",
+        "opentelemetry"
+      ]
+    },
+    {
+      "id": "DOC-013",
+      "title": "Service level objectives",
+      "summary": "Defining SLOs and error budgets for engineering services.",
+      "content": "Pick a small number of user-facing indicators such as availability and latency. Set an objective, track the error budget, and slow feature work when the budget is spent.",
+      "tags": [
+        "slo",
+        "reliability",
+        "operations"
+      ]
+    },
+    {
+      "id": "DOC-014",
+      "title": "On-call rotation guide",
+      "summary": "Expectations for engineers on call.",
+      "content": "Acknowledge pages within fifteen minutes, keep the incident channel updated, and hand over open issues at the end of a shift with a written summary.",
+      "tags": [
+        "oncall",
+        "incident",
+        "operations"
+      ]
+    },
+    {
+      "id": "DOC-015",
+      "title": "Postmortem template",
+      "summary": "Blameless postmortem structure for incidents.",
+      "content": "Describe impact, timeline, contributing factors, and follow-up actions with owners. Focus on systems and processes rather than individuals.",
+      "tags": [
+        "incident",
+        "postmortem",
+        "reliability"
+      ]
+    },
+    {
+      "id": "DOC-016",
+      "title": "API error envelope convention",
+      "summary": "A single error shape for every HTTP API.",
+      "content": "Return ok false with an error object holding a stable code and a human message. Never echo submitted values or exception text, because they can contain secrets.",
+      "tags": [
+        "api",
+        "errors",
+        "design"
+      ]
+    },
+    {
+      "id": "DOC-017",
+      "title": "Pagination for list endpoints",
+      "summary": "Cursor and page-based pagination rules.",
+      "content": "List endpoints return a bounded page and a cursor for the next page. Clients must not assume a list is complete unless the response says so.",
+      "tags": [
+        "api",
+        "pagination",
+        "design"
+      ]
+    },
+    {
+      "id": "DOC-018",
+      "title": "Rate limiting and backoff",
+      "summary": "Handling HTTP 429 and retrying safely.",
+      "content": "Honour the Retry-After header. Retry idempotent requests with exponential backoff and jitter, and give up after a bounded number of attempts.",
+      "tags": [
+        "api",
+        "reliability",
+        "resilience"
+      ]
+    },
+    {
+      "id": "DOC-019",
+      "title": "Timeouts for upstream calls",
+      "summary": "Every outbound call needs an explicit timeout.",
+      "content": "Set a connect and read timeout on every HTTP client. An upstream that hangs should fail fast as a gateway error instead of holding a worker thread indefinitely.",
+      "tags": [
+        "resilience",
+        "reliability",
+        "http"
+      ]
+    },
+    {
+      "id": "DOC-020",
+      "title": "Code review checklist",
+      "summary": "What reviewers check before approving a pull request.",
+      "content": "Check correctness first, then tests for risky logic, then security of inputs and secrets, then readability. Request changes rather than approving with open questions.",
+      "tags": [
+        "review",
+        "git",
+        "quality"
+      ]
+    },
+    {
+      "id": "DOC-021",
+      "title": "Commit message convention",
+      "summary": "Conventional Commits for readable history.",
+      "content": "Start each commit subject with a type such as feat, fix, docs, or ci, an optional scope, and an imperative summary. Mark breaking changes with an exclamation mark.",
+      "tags": [
+        "git",
+        "commits",
+        "conventions"
+      ]
+    },
+    {
+      "id": "DOC-022",
+      "title": "Trunk-based development",
+      "summary": "Merging small changes to main frequently.",
+      "content": "Keep branches short-lived and merge behind feature flags. Long-running branches drift from main and make integration expensive.",
+      "tags": [
+        "git",
+        "branching",
+        "delivery"
+      ]
+    },
+    {
+      "id": "DOC-023",
+      "title": "Feature flag lifecycle",
+      "summary": "Introducing, rolling out, and removing feature flags.",
+      "content": "Every flag has an owner and a removal date. Roll out gradually, monitor error rates, and delete the flag and dead code once the rollout is complete.",
+      "tags": [
+        "delivery",
+        "release",
+        "flags"
+      ]
+    },
+    {
+      "id": "DOC-024",
+      "title": "Database schema migrations",
+      "summary": "Running backward-compatible migrations safely.",
+      "content": "Use expand and contract: add new columns first, deploy code that writes both, backfill, then remove the old column in a later release. Back up before destructive steps.",
+      "tags": [
+        "database",
+        "migrations",
+        "delivery"
+      ]
+    },
+    {
+      "id": "DOC-025",
+      "title": "Backup and restore drills",
+      "summary": "Proving that backups can actually be restored.",
+      "content": "Schedule restore drills, measure recovery time against the objective, and record the result. A backup that has never been restored is not a backup.",
+      "tags": [
+        "database",
+        "reliability",
+        "operations"
+      ]
+    },
+    {
+      "id": "DOC-026",
+      "title": "Least privilege access",
+      "summary": "Granting only the permissions a service needs.",
+      "content": "Issue service accounts scoped read-only tokens where possible. Review grants quarterly and remove unused access.",
+      "tags": [
+        "security",
+        "access",
+        "secrets"
+      ]
+    },
+    {
+      "id": "DOC-027",
+      "title": "Secret rotation runbook",
+      "summary": "Steps for rotating a leaked or expiring credential.",
+      "content": "Issue the new credential, deploy it alongside the old one, verify traffic uses the new one, then revoke the old credential and confirm nothing broke.",
+      "tags": [
+        "security",
+        "secrets",
+        "runbook"
+      ]
+    },
+    {
+      "id": "DOC-028",
+      "title": "Runbook writing guide",
+      "summary": "How to write runbooks people can follow under pressure.",
+      "content": "Lead with symptoms, then numbered diagnostic steps, then fixes. Every command must be copy-pasteable, and every step must say how to tell whether it worked.",
+      "tags": [
+        "runbook",
+        "operations",
+        "documentation"
+      ]
+    },
+    {
+      "id": "DOC-029",
+      "title": "Architecture decision records",
+      "summary": "Capturing significant technical decisions.",
+      "content": "Write an ADR for decisions that are expensive to reverse. Record the context, options considered, the decision, and its consequences.",
+      "tags": [
+        "architecture",
+        "documentation",
+        "design"
+      ]
+    },
+    {
+      "id": "DOC-030",
+      "title": "Load testing before launch",
+      "summary": "Validating capacity before a release.",
+      "content": "Test at expected peak and twice that. Watch latency percentiles, error rates, and saturation rather than averages.",
+      "tags": [
+        "performance",
+        "testing",
+        "reliability"
+      ]
+    },
+    {
+      "id": "DOC-031",
+      "title": "Flaky test policy",
+      "summary": "Handling tests that fail intermittently.",
+      "content": "Quarantine a flaky test within a day, file an issue with an owner, and fix or delete it within a week. Never retry a test silently to hide flakiness.",
+      "tags": [
+        "testing",
+        "ci",
+        "quality"
+      ]
+    },
+    {
+      "id": "DOC-032",
+      "title": "Contract testing for APIs",
+      "summary": "Checking that providers honour their published schemas.",
+      "content": "Generate requests from the OpenAPI schema and assert that every response matches the documented shape and status codes, including error responses.",
+      "tags": [
+        "testing",
+        "api",
+        "quality"
+      ]
+    },
+    {
+      "id": "DOC-033",
+      "title": "Model Context Protocol integration",
+      "summary": "Exposing engineering tools to AI assistants over MCP.",
+      "content": "Publish each tool with a JSON Schema for its input and mark read-only tools with readOnlyHint. Keep stdout reserved for JSON-RPC frames in stdio mode.",
+      "tags": [
+        "mcp",
+        "ai",
+        "agents"
+      ]
+    },
+    {
+      "id": "DOC-034",
+      "title": "Prompting coding agents safely",
+      "summary": "Guardrails for AI agents that change code.",
+      "content": "Give agents read-only tools by default, require human review for destructive actions, and log every tool invocation with its outcome.",
+      "tags": [
+        "ai",
+        "agents",
+        "security"
+      ]
+    },
+    {
+      "id": "DOC-035",
+      "title": "Grafana dashboard conventions",
+      "summary": "Layout and naming rules for service dashboards.",
+      "content": "Put overview stats in the top row, rates and latency below, then detailed tables. Every panel needs a description and a unit.",
+      "tags": [
+        "grafana",
+        "observability",
+        "dashboards"
+      ]
+    },
+    {
+      "id": "DOC-036",
+      "title": "Alerting on symptoms",
+      "summary": "Page on user impact, not on causes.",
+      "content": "Alert on SLO burn rate and user-facing errors. Send cause-level signals such as CPU or queue depth to dashboards, not to the pager.",
+      "tags": [
+        "alerting",
+        "slo",
+        "oncall"
+      ]
+    },
+    {
+      "id": "DOC-037",
+      "title": "Cost-aware cloud usage",
+      "summary": "Keeping infrastructure spend proportional to value.",
+      "content": "Tag every resource with an owner and service, set budgets with alerts, and delete idle environments automatically after a set period.",
+      "tags": [
+        "cost",
+        "cloud",
+        "operations"
+      ]
+    },
+    {
+      "id": "DOC-038",
+      "title": "Accessibility in internal tools",
+      "summary": "Baseline accessibility for engineering portals.",
+      "content": "Use semantic HTML, label every control, support keyboard navigation, and keep colour contrast at WCAG AA or better.",
+      "tags": [
+        "accessibility",
+        "frontend",
+        "quality"
+      ]
+    },
+    {
+      "id": "DOC-039",
+      "title": "Local development environment",
+      "summary": "Running a service and its dependencies on a laptop.",
+      "content": "Provide one command that starts the service with its dependencies using Docker Compose and seeded fictional data. Document every environment variable.",
+      "tags": [
+        "developer-experience",
+        "docker",
+        "onboarding"
+      ]
+    },
+    {
+      "id": "DOC-040",
+      "title": "Engineer onboarding checklist",
+      "summary": "The first week for a new engineer.",
+      "content": "Grant access on day one, pair on a small change in the first week, and walk through the architecture docs and on-call expectations.",
+      "tags": [
+        "onboarding",
+        "documentation",
+        "team"
+      ]
+    }
+  ]
+}

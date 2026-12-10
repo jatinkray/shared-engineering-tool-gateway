@@ -69,7 +69,15 @@ def unwritable_client(tmp_path):
 
 @pytest.fixture
 def settings_env(monkeypatch):
-    for key in ("APP_ENV", "LOG_LEVEL", "HOST", "PORT", "AUDIT_LOG_PATH"):
+    for key in (
+        "APP_ENV",
+        "LOG_LEVEL",
+        "HOST",
+        "PORT",
+        "AUDIT_LOG_PATH",
+        "AUDIT_DATABASE_URL",
+        "AUDIT_DATABASE_URL_FILE",
+    ):
         monkeypatch.delenv(key, raising=False)
     # Config tests stay hermetic: the postgres default is covered by its own test below.
     monkeypatch.setenv("AUDIT_BACKEND", "jsonl")

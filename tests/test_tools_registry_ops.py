@@ -24,6 +24,7 @@ def _jsonl_audit(monkeypatch: pytest.MonkeyPatch) -> None:
     # build apps without one, so they use the file sink.
     monkeypatch.setenv("AUDIT_BACKEND", "jsonl")
 
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORK_ITEM_REQUEST = {"tool_name": "get_work_item", "input": {"work_item_id": "WI-1001"}}
 

@@ -32,6 +32,7 @@ def _jsonl_audit(monkeypatch: pytest.MonkeyPatch) -> None:
     # build apps without one, so they use the file sink.
     monkeypatch.setenv("AUDIT_BACKEND", "jsonl")
 
+
 LEAK = "UPSTREAM-SECRET-41c"
 
 Handler = Callable[[httpx.Request], httpx.Response]

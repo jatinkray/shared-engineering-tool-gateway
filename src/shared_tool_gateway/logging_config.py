@@ -44,7 +44,7 @@ def bind_transport(transport: Transport) -> None:
     _transport.set(transport)
 
 
-def _redact(_: Any, __: str, event_dict: MutableMapping[str, Any]) -> MutableMapping[str, Any]:
+def _redact(_: Any, __: str, event_dict: MutableMapping[str, Any]) -> dict[str, Any]:
     """Mask sensitive keys at any depth so submitted values or secrets never reach a log line."""
 
     def scrub(value: Any) -> Any:
@@ -91,7 +91,8 @@ class JsonFormatter(logging.Formatter):
 
     RESERVED = set(logging.makeLogRecord({}).__dict__) | {"message", "asctime"}
 
-    def format(self, record: logging.LogRecord) -> str:
+    def event(self, record: logging.LogRecord) -> dict[str, Any]:
+        """The redacted event dict for one record. The OTLP log handler exports the same fields."""
         if isinstance(record.msg, Mapping):
             event: dict[str, Any] = dict(record.msg)
             event.pop("_record", None)
@@ -112,7 +113,10 @@ class JsonFormatter(logging.Formatter):
         transport = _transport.get()
         if transport is not None:
             event.setdefault("transport", transport)
-        return json.dumps(_redact(None, "", event), default=str, separators=(",", ":"))
+        return _redact(None, "", event)
+
+    def format(self, record: logging.LogRecord) -> str:
+        return json.dumps(self.event(record), default=str, separators=(",", ":"))
 
 
 def _processors() -> list[Any]:
@@ -140,6 +144,10 @@ def configure_logging(level: str = "INFO", stream: str = "stderr") -> None:
     # line.
     handler.setFormatter(JsonFormatter())
     root.handlers = [handler]
+    # httpx and httpcore log every upstream request URL at INFO. Those URLs carry submitted tool
+    # input (e.g. ?q=WI-1001), which the gateway never logs, so only their warnings get through.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(max(numeric, logging.WARNING))
 
     structlog.configure(
         processors=_processors(),

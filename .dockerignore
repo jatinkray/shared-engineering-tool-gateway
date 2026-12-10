@@ -6,3 +6,6 @@ __pycache__
 var
 .env
 temp/
+compose/
+compose.yaml
+compose.env.example

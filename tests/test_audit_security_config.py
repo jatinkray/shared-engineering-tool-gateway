@@ -69,8 +69,18 @@ def unwritable_client(tmp_path):
 
 @pytest.fixture
 def settings_env(monkeypatch):
-    for key in ("APP_ENV", "LOG_LEVEL", "HOST", "PORT", "AUDIT_LOG_PATH"):
+    for key in (
+        "APP_ENV",
+        "LOG_LEVEL",
+        "HOST",
+        "PORT",
+        "AUDIT_LOG_PATH",
+        "AUDIT_DATABASE_URL",
+        "AUDIT_DATABASE_URL_FILE",
+    ):
         monkeypatch.delenv(key, raising=False)
+    # Config tests stay hermetic: the postgres default is covered by its own test below.
+    monkeypatch.setenv("AUDIT_BACKEND", "jsonl")
     return monkeypatch
 
 
@@ -381,14 +391,40 @@ def test_sec_05(client):
 
 
 def test_cfg_01(settings_env):
+    # The dataclass defaults to jsonl so tests stay file-based; from_env defaults to postgres,
+    # which needs a URL, so the env default is set explicitly here.
+    settings_env.setenv("AUDIT_BACKEND", "jsonl")
     expected = Settings(
         app_env="local",
         log_level="INFO",
         host="127.0.0.1",
         port=8000,
+        audit_backend="jsonl",
         audit_log_path="./var/invocations.jsonl",
     )
     assert Settings() == Settings.from_env() == expected
+
+
+def test_aud_backend_defaults_to_postgres_and_requires_url(settings_env):
+    settings_env.delenv("AUDIT_BACKEND")
+    with pytest.raises(ValueError, match="^AUDIT_BACKEND=postgres requires AUDIT_DATABASE_URL$"):
+        Settings.from_env()
+
+
+def test_aud_backend_unknown_rejected(settings_env):
+    settings_env.setenv("AUDIT_BACKEND", "kafka")
+    with pytest.raises(ValueError, match="^AUDIT_BACKEND must be 'postgres' or 'jsonl'$"):
+        Settings.from_env()
+
+
+def test_aud_database_url_read_from_file(settings_env, tmp_path):
+    url_file = tmp_path / "url"
+    url_file.write_text("postgresql://u:p@db:5432/audit\n", encoding="utf-8")
+    settings_env.setenv("AUDIT_DATABASE_URL_FILE", str(url_file))
+    settings_env.setenv("AUDIT_BACKEND", "postgres")
+    settings = Settings.from_env()
+    assert settings.audit_database_url == "postgresql://u:p@db:5432/audit"
+    assert "postgresql" not in repr(settings)
 
 
 def test_cfg_02(settings_env, audit_path):

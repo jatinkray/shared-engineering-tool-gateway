@@ -17,6 +17,14 @@ from shared_tool_gateway.data_store import load_sample_data
 from shared_tool_gateway.registry import EngineeringTool, ToolRegistry
 from shared_tool_gateway.tools import build_default_registry
 
+
+@pytest.fixture(autouse=True)
+def _jsonl_audit(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The default audit backend is postgres, which needs a database. These tests read settings or
+    # build apps without one, so they use the file sink.
+    monkeypatch.setenv("AUDIT_BACKEND", "jsonl")
+
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORK_ITEM_REQUEST = {"tool_name": "get_work_item", "input": {"work_item_id": "WI-1001"}}
 

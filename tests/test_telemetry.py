@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 import anyio
 import pytest
 from conftest import read_audit
@@ -102,14 +104,14 @@ def test_otel_04_metrics_count_outcomes(tmp_path, telemetry) -> None:
         await service.invoke("get_work_item", {"work_item_id": "WI-9999"})
 
     anyio.run(run)
-    counts = _counter_points(reader, "gateway.tool.invocations")
-    assert counts[(("gateway.outcome", "success"), ("gateway.tool.name", "get_work_item"))] == 2
+    counts = _counter_points(reader, "gateway_tool_invocations_total")
+    assert counts[(("outcome", "success"), ("tool_name", "get_work_item"))] == 2
     assert (
         counts[
             (
-                ("gateway.error.code", "RESOURCE_NOT_FOUND"),
-                ("gateway.outcome", "failure"),
-                ("gateway.tool.name", "get_work_item"),
+                ("error_code", "RESOURCE_NOT_FOUND"),
+                ("outcome", "failure"),
+                ("tool_name", "get_work_item"),
             )
         ]
         == 1
@@ -126,13 +128,13 @@ def test_otel_05_audit_failure_counted_as_failure(tmp_path, telemetry) -> None:
     )
     outcome = anyio.run(lambda: service.invoke("get_work_item", {"work_item_id": "WI-1001"}))
     assert outcome.code == "AUDIT_UNAVAILABLE"
-    counts = _counter_points(reader, "gateway.tool.invocations")
+    counts = _counter_points(reader, "gateway_tool_invocations_total")
     assert (
         counts[
             (
-                ("gateway.error.code", "AUDIT_UNAVAILABLE"),
-                ("gateway.outcome", "failure"),
-                ("gateway.tool.name", "get_work_item"),
+                ("error_code", "AUDIT_UNAVAILABLE"),
+                ("outcome", "failure"),
+                ("tool_name", "get_work_item"),
             )
         ]
         == 1
@@ -200,6 +202,7 @@ def clean_config(monkeypatch):
     """Reset the module-level configuration state around each configuration test."""
     monkeypatch.delenv("OTEL_TRACES_EXPORTER", raising=False)
     monkeypatch.delenv("OTEL_METRICS_EXPORTER", raising=False)
+    monkeypatch.delenv("OTEL_LOGS_EXPORTER", raising=False)
     telemetry_module.shutdown_telemetry()
     yield monkeypatch
     telemetry_module.shutdown_telemetry()
@@ -213,7 +216,9 @@ def test_otel_09_default_is_off(clean_config) -> None:
 
 
 # OTEL-10: an unknown exporter name is a startup error, not a silent no-op.
-@pytest.mark.parametrize("variable", ["OTEL_TRACES_EXPORTER", "OTEL_METRICS_EXPORTER"])
+@pytest.mark.parametrize(
+    "variable", ["OTEL_TRACES_EXPORTER", "OTEL_METRICS_EXPORTER", "OTEL_LOGS_EXPORTER"]
+)
 def test_otel_10_unknown_exporter_rejected(clean_config, variable: str) -> None:
     clean_config.setenv(variable, "jaeger")
     with pytest.raises(ValueError, match=variable):
@@ -272,3 +277,89 @@ def test_otel_13_shutdown_flushes_spans(clean_config, tmp_path) -> None:
 def test_otel_14_shutdown_without_configure(clean_config) -> None:
     telemetry_module.shutdown_telemetry()
     telemetry_module.shutdown_telemetry()
+
+
+# ---------------------------------------------------------------- log export
+
+
+@pytest.fixture()
+def exported_logs():
+    """A log handler wired to an in-memory exporter, attached to one test logger only."""
+    from opentelemetry.sdk.logs import LoggerProvider
+    from opentelemetry.sdk.logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
+
+    exporter = InMemoryLogRecordExporter()
+    provider = LoggerProvider()
+    provider.add_log_record_processor(SimpleLogRecordProcessor(exporter))
+    handler = telemetry_module.OtlpLogHandler(provider)
+    logger = logging.getLogger("shared_tool_gateway.test_export")
+    logger.addHandler(handler)
+    logger.setLevel(logging.DEBUG)
+    yield logger, exporter
+    logger.removeHandler(handler)
+
+
+def _records(exporter):
+    return [r.log_record for r in exporter.get_finished_logs()]
+
+
+# OTEL-16: an exported log carries the active span's trace id, so logs join their trace.
+def test_otel_16_exported_log_joins_its_trace(exported_logs) -> None:
+    logger, exporter = exported_logs
+    provider = TracerProvider()
+    with provider.get_tracer("t").start_as_current_span("gateway.invoke") as span:
+        logger.info("tool_invocation", extra={"tool_name": "get_work_item", "outcome": "success"})
+    (record,) = _records(exporter)
+    assert record.trace_id == span.get_span_context().trace_id
+    assert record.body == "tool_invocation"
+    assert record.attributes["tool_name"] == "get_work_item"
+    assert record.severity_text == "INFO"
+
+
+# OTEL-17: the exported log is redacted exactly like the stderr JSON line.
+def test_otel_17_exported_log_is_redacted(exported_logs) -> None:
+    logger, exporter = exported_logs
+    logger.warning("probe", extra={"token": "SECRET-TOKEN-1", "input": {"id": "SECRET-INPUT-2"}})
+    (record,) = _records(exporter)
+    dump = repr(record.attributes) + repr(record.body)
+    assert "SECRET-TOKEN-1" not in dump
+    assert "SECRET-INPUT-2" not in dump
+    assert record.attributes["token"] == "[REDACTED]"
+
+
+# OTEL-18: records from the exporter's own loggers are dropped, so export cannot feed itself.
+@pytest.mark.parametrize("name", ["opentelemetry.sdk._shared_internal", "urllib3.connectionpool"])
+def test_otel_18_exporter_self_logs_not_exported(name: str) -> None:
+    from opentelemetry.sdk.logs import LoggerProvider
+    from opentelemetry.sdk.logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
+
+    exporter = InMemoryLogRecordExporter()
+    provider = LoggerProvider()
+    provider.add_log_record_processor(SimpleLogRecordProcessor(exporter))
+    handler = telemetry_module.OtlpLogHandler(provider)
+    handler.handle(logging.makeLogRecord({"name": name, "msg": "retrying export", "levelno": 30}))
+    assert exporter.get_finished_logs() == ()
+
+
+# OTEL-19: OTEL_LOGS_EXPORTER installs a root handler; shutdown removes it again.
+def test_otel_19_logs_exporter_lifecycle(clean_config) -> None:
+    clean_config.setenv("OTEL_LOGS_EXPORTER", "console")
+    telemetry_module.configure_telemetry()
+    handler = telemetry_module._log_handler
+    assert handler in logging.getLogger().handlers
+    telemetry_module.shutdown_telemetry()
+    assert handler not in logging.getLogger().handlers
+    assert telemetry_module._log_handler is None
+
+
+# OTEL-20: OTEL_SERVICE_NAME names the service in exported telemetry; unset, the default stays.
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("gateway-faults", "gateway-faults"), ("", telemetry_module.SERVICE_NAME)],
+    ids=["override", "default"],
+)
+def test_otel_20_service_name_override(clean_config, value: str, expected: str) -> None:
+    clean_config.setenv("OTEL_SERVICE_NAME", value)
+    clean_config.setenv("OTEL_TRACES_EXPORTER", "console")
+    telemetry_module.configure_telemetry()
+    assert telemetry_module._tracer_provider.resource.attributes["service.name"] == expected

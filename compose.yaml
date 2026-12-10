@@ -1,0 +1,206 @@
+# Local stack: the gateway on real backends (Gitea, Meilisearch), with telemetry in parqtel and
+# dashboards in Grafana.
+#
+#   docker compose up --build        # gateway :8000, Grafana :3001, parqtel UI :8080/ui, Gitea :3000
+#   docker compose down -v           # remove containers and all seeded data
+#
+# All data is fictional and seeded from the gateway's packaged sample data. Credentials below are
+# local-only defaults; override them in .env (see compose.env.example).
+
+name: tool-gateway
+
+x-meili-key: &meili-key ${MEILI_KEY:-local-dev-meili-key}
+
+services:
+  # The shared audit store. Every gateway replica writes here, so audit is not tied to one disk.
+  audit-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: audit
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: ${AUDIT_DB_PASSWORD:-local-dev-audit-pass}
+    ports: ["5432:5432"]
+    volumes: [audit-db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gateway -d audit"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  gateway:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      TOOL_BACKEND: real
+      AUDIT_BACKEND: postgres
+      AUDIT_DATABASE_URL: postgresql://gateway:${AUDIT_DB_PASSWORD:-local-dev-audit-pass}@audit-db:5432/audit
+      GITEA_URL: http://gitea:3000
+      GITEA_TOKEN_FILE: /shared/gitea_token
+      GITEA_ORG: engineering
+      MEILI_URL: http://meilisearch:7700
+      MEILI_KEY: *meili-key
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # parqtel accepts OTLP over HTTP on its main port, for all three signals.
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://parqtel:8080
+      OTEL_SERVICE_NAME: shared-engineering-tool-gateway
+    volumes:
+      - seed-shared:/shared:ro
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      parqtel: { condition: service_healthy }
+      audit-db: { condition: service_healthy }
+    restart: unless-stopped
+
+  # Fault injection, opt-in: `docker compose --profile faults up -d --build`.
+  # A second gateway on :8001 whose upstreams are all WireMock stubs (compose/wiremock/mappings),
+  # returning 5xx, 429, slow responses, connection resets, and non-JSON bodies.
+  gateway-faults:
+    profiles: [faults]
+    build: .
+    ports: ["8001:8000"]
+    environment:
+      TOOL_BACKEND: real
+      GITEA_URL: http://wiremock:8080
+      GITEA_TOKEN: unused-by-wiremock
+      GITEA_ORG: engineering
+      MEILI_URL: http://wiremock:8080
+      # Shorter than the 3s stubbed delay, so the slow stub exercises the timeout path.
+      TOOL_HTTP_TIMEOUT: "1"
+      AUDIT_BACKEND: postgres
+      AUDIT_DATABASE_URL: postgresql://gateway:${AUDIT_DB_PASSWORD:-local-dev-audit-pass}@audit-db:5432/audit
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Same parqtel as the main gateway; the service name keeps the two apart on the dashboard.
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://parqtel:8080
+      OTEL_SERVICE_NAME: shared-engineering-tool-gateway-faults
+    depends_on:
+      wiremock: { condition: service_healthy }
+      parqtel: { condition: service_healthy }
+      audit-db: { condition: service_healthy }
+
+  wiremock:
+    profiles: [faults]
+    image: wiremock/wiremock:3.9.1
+    ports: ["8089:8080"]
+    volumes: ["./compose/wiremock:/home/wiremock:ro"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/__admin/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  gitea:
+    image: gitea/gitea:1.22
+    environment:
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__database__DB_TYPE: sqlite3
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__server__ROOT_URL: http://localhost:3000/
+    ports: ["3000:3000"]
+    volumes: [gitea-data:/data]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Creates the admin user the seed authenticates as. Idempotent: an existing user is kept.
+  gitea-admin:
+    image: gitea/gitea:1.22
+    user: git
+    volumes: [gitea-data:/data]
+    environment:
+      GITEA_ADMIN_PASSWORD: ${GITEA_ADMIN_PASSWORD:-local-dev-admin-pass}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        gitea admin user list --admin | grep -q gateway-admin ||
+        gitea admin user create --admin --username gateway-admin
+        --password "$$GITEA_ADMIN_PASSWORD" --email gateway-admin@example.test
+        --must-change-password=false
+    depends_on:
+      gitea: { condition: service_healthy }
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.10
+    environment:
+      MEILI_MASTER_KEY: *meili-key
+      MEILI_ENV: development
+      MEILI_NO_ANALYTICS: "true"
+    ports: ["7700:7700"]
+    volumes: [meili-data:/meili_data]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:7700/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  seed:
+    image: python:3.14-slim
+    environment:
+      GITEA_URL: http://gitea:3000
+      GITEA_ADMIN_USER: gateway-admin
+      GITEA_ADMIN_PASSWORD: ${GITEA_ADMIN_PASSWORD:-local-dev-admin-pass}
+      MEILI_URL: http://meilisearch:7700
+      MEILI_KEY: *meili-key
+      SEED_DATA: /data/sample_data.json
+      TOKEN_FILE: /shared/gitea_token
+    volumes:
+      - ./compose/seed:/seed:ro
+      - ./src/shared_tool_gateway/data:/data:ro
+      - seed-shared:/shared
+    # The gateway runs as UID 10001 and only needs to read the token.
+    command: ["sh", "-c", "python /seed/seed.py && chown 10001 /shared/gitea_token && chmod 400 /shared/gitea_token"]
+    depends_on:
+      gitea-admin: { condition: service_completed_successfully }
+      meilisearch: { condition: service_healthy }
+
+  parqtel:
+    image: ghcr.io/parqtel/parqtel-oss:0.5.0
+    ports: ["8080:8080"]
+    # /data is the image's own data dir, owned by its non-root user; a named volume there inherits it.
+    volumes: [parqtel-data:/data]
+    healthcheck:
+      # The scratch image has no shell or curl; it ships its own probe binary.
+      test: ["CMD", "/usr/local/bin/healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  grafana:
+    # Infinity 4.1 (logs and spans) needs Grafana 11.6.11 or newer.
+    image: grafana/grafana:13.3.3
+    ports: ["3001:3000"]
+    environment:
+      GF_PLUGINS_PREINSTALL_SYNC: yesoreyeram-infinity-datasource@4.1.9
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-local-dev-grafana-pass}
+      # Local only: read-only anonymous viewing, so the dashboard opens without a login.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/shared-tool-gateway.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./compose/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./compose/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      parqtel: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+volumes:
+  audit-db-data:
+  gitea-data:
+  grafana-data:
+  meili-data:
+  parqtel-data:
+  seed-shared:

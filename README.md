@@ -46,7 +46,8 @@ in-memory fixture, a local file, or a real upstream adapter.
 ## Requirements
 
 - Python 3.14 or newer.
-- Internet access only for the initial dependency installation (no runtime external integrations).
+- Internet access only for the initial dependency installation. The default `sample` backend makes no network
+  calls at runtime; `TOOL_BACKEND=real` calls the configured Gitea and Meilisearch services.
 
 ## Run locally
 
@@ -76,9 +77,18 @@ Configuration is read from environment variables and is kept out of application 
 | `LOG_LEVEL` | `INFO` | Application log level |
 | `HOST` | `127.0.0.1` | Read by the app for config only. The bind address is set by the uvicorn `--host` flag (the Docker image passes `0.0.0.0`) |
 | `PORT` | `8000` | Validated by the app (1–65535) but not used to bind. Set the port with the uvicorn `--port` flag |
-| `AUDIT_LOG_PATH` | `./var/invocations.jsonl` | Append-only invocation audit file. An empty value stops startup |
+| `AUDIT_BACKEND` | `postgres` | `postgres` writes each audit event to a shared `invocation_audit` table and commits it before the result is returned. `jsonl` writes a local file, for single-process runs only |
+| `AUDIT_DATABASE_URL` | none | Required for `postgres`. Also read from the file named by `AUDIT_DATABASE_URL_FILE`. Never logged |
+| `AUDIT_LOG_PATH` | `./var/invocations.jsonl` | The file used when `AUDIT_BACKEND=jsonl`. An empty value stops startup |
 | `OTEL_TRACES_EXPORTER` | `none` | `console` emits a span per invocation to stderr. Standard OpenTelemetry variable name |
 | `OTEL_METRICS_EXPORTER` | `none` | `console` emits invocation counters and duration histograms to stderr every 10 s |
+| `OTEL_LOGS_EXPORTER` | `none` | `otlp` or `console` also exports each log line as an OpenTelemetry log record, redacted like stderr and linked to the active trace |
+| `OTEL_SERVICE_NAME` | `shared-engineering-tool-gateway` | Service name on exported telemetry; set it to tell two gateways apart in one backend |
+| `TOOL_BACKEND` | `sample` | `sample` serves the packaged fixtures. `real` calls Gitea and Meilisearch; a missing URL stops startup |
+| `TOOL_HTTP_TIMEOUT` | `5` | Seconds per upstream request when `TOOL_BACKEND=real` |
+| `GITEA_URL`, `GITEA_ORG` | none, `engineering` | Gitea base URL and the organization holding repositories and the `work-items` repo |
+| `GITEA_TOKEN` or `GITEA_TOKEN_FILE` | none | Gitea API token, or a file containing it (preferred: keeps it out of the process environment) |
+| `MEILI_URL`, `MEILI_KEY`, `MEILI_INDEX` | none, none, `documentation` | Meilisearch base URL, API key, and index |
 
 The process creates the audit log's parent directory when the first event is recorded. `HOST` and `PORT` are
 validated config only; the uvicorn command line owns the bind address and port.
@@ -174,7 +184,7 @@ Add it to an MCP-capable client. For example, in a project-level `.mcp.json` or 
   "mcpServers": {
     "shared-engineering-tools": {
       "command": "shared-tool-gateway-mcp",
-      "env": { "AUDIT_LOG_PATH": "./var/invocations.jsonl" }
+      "env": { "AUDIT_BACKEND": "jsonl", "AUDIT_LOG_PATH": "./var/invocations.jsonl" }
     }
   }
 }
@@ -241,6 +251,77 @@ docker run --rm -p 8000:8000 \
 
 The audit directory is mounted so invocation records persist outside the disposable container.
 
+## Local stack with real backends
+
+`compose.yaml` runs the gateway with `TOOL_BACKEND=real` against fictional, seeded services:
+
+| Service | Port | Role |
+|---|---|---|
+| `gateway` | 8000 | This service, REST and MCP |
+| `gitea` | 3000 | Repositories, branches, and work items (issues in `engineering/work-items`, titled `WI-1234: ...`) |
+| `meilisearch` | 7700 | Documentation search over 40 seeded documents, with typo tolerance and synonyms (`k8s`, `cve`, `otel`, `pr`) |
+| `parqtel` | 8080 | OpenTelemetry ingestion and storage for traces, metrics, and logs; web UI at `/ui`, PromQL at `/api/v1/query` |
+| `grafana` | 3001 | The provisioned **Shared Tool Gateway** dashboard (home page, anonymous read-only); admin login `admin` |
+| `seed` | none | One-shot: loads sample data into Gitea and `compose/seed/documentation.json` into Meilisearch, writes a read-only Gitea token |
+
+```bash
+docker compose up -d --build
+curl -s localhost:8000/v1/invoke -H 'Content-Type: application/json' \
+  -d '{"tool_name":"search_documentation","input":{"query":"helth chcks"}}'
+curl -s -G localhost:8080/api/v1/query --data-urlencode 'query=sum by (outcome) (gateway_tool_invocations_total)'
+docker compose down -v   # removes containers and seeded data
+```
+
+The seed is idempotent, so `docker compose run --rm seed` is safe to rerun. Credentials are local-only defaults;
+override them by copying `compose.env.example` to `.env`. The gateway reads its Gitea token from a read-only
+shared volume, not from an environment variable.
+
+`compose/seed/documentation.json` is the Meilisearch preseed: index settings (searchable fields in rank order,
+synonyms, typo tolerance) and 40 fictional engineering documents. The seed applies the settings, then replaces
+the whole document set, so editing the file and rerunning the seed leaves the index matching it exactly.
+
+Integration tests run against this stack and are skipped otherwise, so CI never needs it:
+
+```bash
+GATEWAY_URL=http://localhost:8000 PARQTEL_URL=http://localhost:8080 pytest -m integration
+```
+
+`tests/test_e2e_documentation.py` runs documentation search end to end through the gateway: ranking on the
+seeded corpus, synonyms, typos, limits, validation, result shape, and REST/MCP parity. Its expected ids come
+from the preseed file.
+
+### Grafana dashboard
+
+Open `http://localhost:3001`. Grafana reads all three signals from parqtel through two provisioned datasources:
+`parqtel-metrics` (Prometheus type, parqtel's PromQL API) for metrics, and `parqtel-api` (the Infinity plugin) for
+logs and spans, which parqtel serves as JSON. The dashboard lives in `compose/grafana/dashboards/` and has:
+
+- **Overview:** total invocations, error rate, upstream failures (502), and audit-unavailable refusals.
+- **Traffic and latency:** rate by tool and by outcome, errors by code, p95 and windowed mean latency per tool.
+- **Invocations:** recent, failed, and slowest `gateway.invoke` spans, each with the `trace_id` that also appears
+  on the audit line and the log lines of that invocation.
+- **Logs:** all gateway logs, and a warnings-and-errors view.
+
+The **Gateway** variable switches between the main gateway and the fault-injection gateway from the `faults`
+profile. The **Tool** variable filters every panel: metrics by `tool_name`, invocation spans by
+`gateway.tool.name`, and logs by `tool_name`. With a single tool selected, log lines that belong to no tool
+(startup and access lines) are hidden; select **All** to see them.
+
+The `faults` profile adds WireMock and a second gateway on `:8001` whose upstreams all fail: HTTP 500,
+503, and 429, a response slower than its 1 s timeout, a TCP reset, and a non-JSON body. Each must come back as a
+502 `TOOL_EXECUTION_FAILED` envelope without the upstream body. The stubs are in `compose/wiremock/mappings/`.
+
+```bash
+docker compose --profile faults up -d --build
+FAULTS_GATEWAY_URL=http://localhost:8001 pytest -m integration tests/test_integration_faults.py
+```
+
+## CI
+
+`.github/workflows/ci.yml` runs on pushes and pull requests. It tests against Python 3.14, installs
+explicit dependencies, runs `pytest`, and builds the source distribution and wheel. No hosted CI setup is
+required for local use; the workflow definition is ready for a GitHub repository.
+
 ## Operability and lifecycle
 
 - **Health:** `GET /health` provides a lightweight process-level health check. It does not claim that every
@@ -268,10 +349,11 @@ The audit directory is mounted so invocation records persist outside the disposa
 - **Tracing:** `GatewayService.invoke` runs inside a `gateway.invoke` span with `gateway.tool.name`,
   `gateway.outcome`, and `gateway.error.code` attributes. The audit line carries the same `trace_id`, so logs and
   traces join on one key. Telemetry is off by default, and the audit `trace_id` is `null` then.
-- **Metrics:** `gateway.tool.invocations` (counter, by tool, outcome, and error code) and
-  `gateway.tool.duration` (histogram, milliseconds). Exception text is never a label or attribute.
-- **Export:** the built-in exporters write to stderr, which keeps MCP stdio stdout clean. Other OpenTelemetry
-  exporters (OTLP and so on) can be configured with the standard SDK in the same place.
+- **Metrics:** `gateway_tool_invocations_total` (counter, labelled `tool_name`, `outcome`, and `error_code`) and
+  `gateway_tool_duration_ms` (histogram, milliseconds). Names follow Prometheus conventions so any PromQL backend
+  can query them. Exception text is never a label or attribute.
+- **Export:** the built-in exporters write to stderr, which keeps MCP stdio stdout clean. With
+  `OTEL_*_EXPORTER=otlp`, traces, metrics, and logs go to the endpoint in `OTEL_EXPORTER_OTLP_ENDPOINT`.
 - **Configuration:** environment-specific values are externalized; `.env.example` documents local defaults.
 - **Build:** `pyproject.toml` declares runtime and development dependencies and supports wheel/sdist builds.
 - **Extension:** implement `EngineeringTool`, define a strict Pydantic input model, register it, and add tests.

@@ -198,3 +198,22 @@ def test_log_12_stdlib_and_structlog_share_shape(capture) -> None:
         assert record["tool_name"] == "x"
         assert record["level"] == "info"
         assert "timestamp" in record
+
+
+# LOG-13: a real-backend call never logs the upstream URL, which carries the submitted input.
+def test_log_13_upstream_request_urls_not_logged(tmp_path: Path, capture) -> None:
+    import httpx
+
+    from shared_tool_gateway.tools.gitea import GiteaWorkItemTool
+
+    upstream = httpx.Client(
+        base_url="http://gitea.test",
+        transport=httpx.MockTransport(lambda r: httpx.Response(200, json=[])),
+    )
+    registry = ToolRegistry()
+    registry.register(GiteaWorkItemTool(upstream, "engineering"))
+    client = _client(tmp_path, registry=registry, buffer=capture)
+    client.post(
+        "/v1/invoke", json={"tool_name": "get_work_item", "input": {"work_item_id": "WI-7777"}}
+    )
+    assert "WI-7777" not in capture.getvalue()

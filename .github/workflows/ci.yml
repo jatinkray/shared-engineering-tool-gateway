@@ -64,14 +64,14 @@ jobs:
         run: |
           python -m venv /tmp/smoke
           /tmp/smoke/bin/pip install -q dist/*.whl
-          PORT=8099 AUDIT_LOG_PATH=/tmp/smoke/a.jsonl /tmp/smoke/bin/shared-tool-gateway-serve &
+          PORT=8099 AUDIT_BACKEND=jsonl AUDIT_LOG_PATH=/tmp/smoke/a.jsonl /tmp/smoke/bin/shared-tool-gateway-serve &
           for i in $(seq 1 40); do curl -sf localhost:8099/health && break; sleep 0.5; done
           curl -sf localhost:8099/v1/tools > /dev/null
           curl -sf localhost:8099/v1/invoke -H 'Content-Type: application/json' \
             -d '{"tool_name":"get_work_item","input":{"work_item_id":"WI-1001"}}' | grep -q '"ok":true'
           kill %1 || true
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
-            | AUDIT_LOG_PATH=/tmp/smoke/s.jsonl timeout 10 /tmp/smoke/bin/shared-tool-gateway-mcp | grep -q '"id":1'
+            | AUDIT_BACKEND=jsonl AUDIT_LOG_PATH=/tmp/smoke/s.jsonl timeout 10 /tmp/smoke/bin/shared-tool-gateway-mcp | grep -q '"id":1'
       - name: Dependency audit (runtime set, from the built wheel)
         run: |
           python -m venv /tmp/auditenv
@@ -112,7 +112,7 @@ jobs:
       - name: Run the container and verify health, invoke, and the audit volume
         run: |
           mkdir -p "$RUNNER_TEMP/var" && chmod 777 "$RUNNER_TEMP/var"
-          CID=$(docker run -d -p 8098:8000 -v "$RUNNER_TEMP/var:/app/var" shared-engineering-tool-gateway:ci)
+          CID=$(docker run -d -p 8098:8000 -e AUDIT_BACKEND=jsonl -v "$RUNNER_TEMP/var:/app/var" shared-engineering-tool-gateway:ci)
           for i in $(seq 1 60); do curl -sf localhost:8098/health && break; sleep 1; done
           curl -sf localhost:8098/v1/invoke -H 'Content-Type: application/json' \
             -d '{"tool_name":"get_work_item","input":{"work_item_id":"WI-1001"}}' | grep -q '"ok":true'

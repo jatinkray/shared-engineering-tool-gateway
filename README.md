@@ -77,7 +77,9 @@ Configuration is read from environment variables and is kept out of application 
 | `LOG_LEVEL` | `INFO` | Application log level |
 | `HOST` | `127.0.0.1` | Read by the app for config only. The bind address is set by the uvicorn `--host` flag (the Docker image passes `0.0.0.0`) |
 | `PORT` | `8000` | Validated by the app (1–65535) but not used to bind. Set the port with the uvicorn `--port` flag |
-| `AUDIT_LOG_PATH` | `./var/invocations.jsonl` | Append-only invocation audit file. An empty value stops startup |
+| `AUDIT_BACKEND` | `postgres` | `postgres` writes each audit event to a shared `invocation_audit` table and commits it before the result is returned. `jsonl` writes a local file, for single-process runs only |
+| `AUDIT_DATABASE_URL` | none | Required for `postgres`. Also read from the file named by `AUDIT_DATABASE_URL_FILE`. Never logged |
+| `AUDIT_LOG_PATH` | `./var/invocations.jsonl` | The file used when `AUDIT_BACKEND=jsonl`. An empty value stops startup |
 | `OTEL_TRACES_EXPORTER` | `none` | `console` emits a span per invocation to stderr. Standard OpenTelemetry variable name |
 | `OTEL_METRICS_EXPORTER` | `none` | `console` emits invocation counters and duration histograms to stderr every 10 s |
 | `OTEL_LOGS_EXPORTER` | `none` | `otlp` or `console` also exports each log line as an OpenTelemetry log record, redacted like stderr and linked to the active trace |
@@ -182,7 +184,7 @@ Add it to an MCP-capable client. For example, in a project-level `.mcp.json` or 
   "mcpServers": {
     "shared-engineering-tools": {
       "command": "shared-tool-gateway-mcp",
-      "env": { "AUDIT_LOG_PATH": "./var/invocations.jsonl" }
+      "env": { "AUDIT_BACKEND": "jsonl", "AUDIT_LOG_PATH": "./var/invocations.jsonl" }
     }
   }
 }

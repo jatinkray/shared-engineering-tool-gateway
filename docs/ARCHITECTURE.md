@@ -41,8 +41,11 @@ Every invocationâ€”whether initiated via `POST /v1/invoke` or MCP `tools/call`â€
    exception is logged by exception type only (never message or traceback) and returned as `TOOL_EXECUTION_FAILED`
    (HTTP 502).
 6. **Fail-closed audit:** Writes an event (`timestamp`, `event_type`, `invocation_id`, `tool_name`, `outcome`,
-   `duration_ms`, and optional `error_code`) to `JsonlAuditSink` using a thread lock. If the audit write fails
-   (`OSError`), the gateway withholds the outcome and returns `AUDIT_UNAVAILABLE` (HTTP 503).
+   `duration_ms`, and optional `error_code`) through an `AuditSink`. The default `PostgresAuditSink` commits one row
+   to `invocation_audit` before `record` returns. The `JsonlAuditSink` is a single-process local option. Any write
+   failure raises `AuditWriteError` (an `OSError`), and the gateway withholds the outcome and returns
+   `AUDIT_UNAVAILABLE` (HTTP 503). A sink must not acknowledge an event before it is stored: a batching exporter
+   would answer requests whose audit event can still be lost.
 
 ## Key design decisions
 

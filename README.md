@@ -265,7 +265,9 @@ required for local use; the workflow definition is ready for a GitHub repository
     access logs. Plain `uvicorn shared_tool_gateway.main:app` still works, but uvicorn then uses its own log format.
 - **Version:** `pyproject.toml` is the only place the version is written. `shared_tool_gateway.__version__` reads
   it from installed package metadata, and `/health` returns that value. The release workflow fails if a `v*.*.*`
-  tag does not match `pyproject.toml`. Release notes are in `CHANGELOG.md`.
+  tag does not match `pyproject.toml`. After full CI passes, it attaches the wheel and sdist to a GitHub Release and
+  pushes the container image to `ghcr.io/<owner>/shared-engineering-tool-gateway` tagged with the version, the
+  `major.minor`, and `latest`. Release notes are in `CHANGELOG.md`.
 - **Audit:** each tool invocation attempt records timestamp, invocation ID, tool, outcome, duration, and error
   code (when applicable) in JSONL. Request inputs are deliberately excluded.
 - **Tracing:** `GatewayService.invoke` runs inside a `gateway.invoke` span with `gateway.tool.name`,

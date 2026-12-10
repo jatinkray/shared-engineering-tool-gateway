@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - Structured logging, release versioning, and CI gates (ruff, mypy strict, coverage at 90%).
 - `__version__` is read from installed package metadata; `pyproject.toml` is the single version source.
+- Tagged releases publish the container image to GHCR alongside the GitHub Release artifacts.
 
 ## [0.1.0]
 

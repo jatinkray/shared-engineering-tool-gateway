@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 760" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <g color="var(--fg, #1f2937)">
+    <text x="20" y="28" fill="currentColor" font-size="18" font-weight="bold">Invocation sequence (REST and MCP share this path)</text>
+
+    <!-- lifelines -->
+    <g stroke="var(--border, #9ca3af)" stroke-dasharray="4 4">
+      <line x1="110" y1="60" x2="110" y2="730"/>
+      <line x1="330" y1="60" x2="330" y2="730"/>
+      <line x1="540" y1="60" x2="540" y2="730"/>
+      <line x1="740" y1="60" x2="740" y2="730"/>
+      <line x1="880" y1="60" x2="880" y2="730"/>
+    </g>
+    <g fill="none" stroke="currentColor" stroke-width="1.5">
+      <rect x="60" y="40" width="100" height="34" rx="6"/>
+      <rect x="280" y="40" width="100" height="34" rx="6"/>
+      <rect x="490" y="40" width="100" height="34" rx="6"/>
+      <rect x="690" y="40" width="100" height="34" rx="6"/>
+      <rect x="820" y="40" width="120" height="34" rx="6"/>
+    </g>
+    <g fill="currentColor" text-anchor="middle">
+      <text x="110" y="62">Client</text>
+      <text x="330" y="62">Adapter</text>
+      <text x="540" y="62">GatewayService</text>
+      <text x="740" y="62">Tool</text>
+      <text x="880" y="62">Audit sink</text>
+    </g>
+
+    <g stroke="currentColor" fill="none" stroke-width="1.5" marker-end="url(#arr)">
+      <line x1="110" y1="110" x2="330" y2="110"/>
+    </g>
+    <text x="220" y="104" text-anchor="middle" fill="currentColor">invoke(tool, input)</text>
+
+    <line x1="330" y1="135" x2="540" y2="135" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr)"/>
+    <text x="435" y="129" text-anchor="middle" fill="currentColor">invoke(name, arguments)</text>
+
+    <text x="620" y="170" text-anchor="middle" fill="currentColor" font-weight="bold">1. Look up tool</text>
+    <line x1="540" y1="180" x2="330" y2="180" stroke="currentColor" stroke-dasharray="5 3" marker-end="url(#arr)"/>
+
+    <!-- Not found branch -->
+    <rect x="555" y="195" width="180" height="0" fill="none"/>
+
+    <text x="620" y="210" text-anchor="middle" fill="currentColor" font-weight="bold">2. Validate input (Pydantic)</text>
+    <line x1="540" y1="225" x2="330" y2="225" stroke="currentColor" stroke-dasharray="5 3" marker-end="url(#arr)"/>
+
+    <text x="620" y="255" text-anchor="middle" fill="currentColor" font-weight="bold">3. Execute in worker thread</text>
+    <line x1="540" y1="268" x2="740" y2="268" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="740" y1="290" x2="540" y2="290" stroke="currentColor" stroke-dasharray="5 3" marker-end="url(#arr)"/>
+    <text x="640" y="310" text-anchor="middle" fill="currentColor" font-size="12">result, or ResourceNotFoundError, or other error</text>
+
+    <!-- Audit success -->
+    <text x="620" y="345" text-anchor="middle" fill="currentColor" font-weight="bold">4. Record audit line (success or failure)</text>
+    <line x1="540" y1="358" x2="880" y2="358" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="880" y1="378" x2="540" y2="378" stroke="currentColor" stroke-dasharray="5 3" marker-end="url(#arr)"/>
+
+    <!-- Branch: audit ok -->
+    <rect x="30" y="405" width="440" height="110" rx="8" fill="none" stroke="var(--success, #16a34a)" stroke-width="2"/>
+    <text x="50" y="428" fill="currentColor" font-weight="bold">Audit written: return result</text>
+    <text x="50" y="452" fill="currentColor" font-size="12">REST: 200 { ok, invocation_id, tool_name, data, meta }</text>
+    <text x="50" y="472" fill="currentColor" font-size="12">MCP: isError false, structuredContent = same payload</text>
+    <text x="50" y="492" fill="currentColor" font-size="12">Failures (422, 404, 502): error envelope with invocation_id</text>
+
+    <!-- Branch: audit failed -->
+    <rect x="490" y="405" width="440" height="110" rx="8" fill="none" stroke="var(--error, #dc2626)" stroke-width="2"/>
+    <text x="510" y="428" fill="currentColor" font-weight="bold">Audit write fails: fail closed</text>
+    <text x="510" y="452" fill="currentColor" font-size="12">Result withheld. 503 AUDIT_UNAVAILABLE</text>
+    <text x="510" y="472" fill="currentColor" font-size="12">Applies to success and failure outcomes alike</text>
+    <text x="510" y="492" fill="currentColor" font-size="12">Logged as exception type only (audit_write_failed)</text>
+
+    <!-- Failure branches summary -->
+    <rect x="30" y="540" width="900" height="150" rx="8" fill="none" stroke="var(--border, #9ca3af)"/>
+    <text x="50" y="566" fill="currentColor" font-weight="bold">Error outcomes (each is audited as a failure, then returned)</text>
+    <text x="50" y="592" fill="currentColor" font-size="12">TOOL_NOT_FOUND          404   tool name not registered</text>
+    <text x="50" y="612" fill="currentColor" font-size="12">INPUT_VALIDATION_FAILED 422   input did not match the schema (field names only, no values)</text>
+    <text x="50" y="632" fill="currentColor" font-size="12">RESOURCE_NOT_FOUND     404   tool raised ResourceNotFoundError</text>
+    <text x="50" y="652" fill="currentColor" font-size="12">TOOL_EXECUTION_FAILED  502   any other exception; only its type is logged</text>
+    <text x="50" y="672" fill="currentColor" font-size="12">Envelope errors (INVALID_REQUEST 422) happen before invoke and are not audited</text>
+  </g>
+</svg>

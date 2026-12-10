@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <g color="var(--fg, #1f2937)" stroke="currentColor" fill="none">
+    <text x="20" y="28" fill="currentColor" stroke="none" font-size="18" font-weight="bold">System context</text>
+
+    <!-- Consumers -->
+    <rect x="20" y="60" width="200" height="300" rx="8" stroke="var(--border, #9ca3af)" fill="var(--surface, #f9fafb)"/>
+    <text x="120" y="88" text-anchor="middle" fill="currentColor" stroke="none" font-weight="bold">Consumers</text>
+    <rect x="40" y="110" width="160" height="50" rx="6" stroke="currentColor"/>
+    <text x="120" y="140" text-anchor="middle" fill="currentColor" stroke="none">IDE / coding agent</text>
+    <rect x="40" y="180" width="160" height="50" rx="6" stroke="currentColor"/>
+    <text x="120" y="210" text-anchor="middle" fill="currentColor" stroke="none">Background agent</text>
+    <rect x="40" y="250" width="160" height="50" rx="6" stroke="currentColor"/>
+    <text x="120" y="280" text-anchor="middle" fill="currentColor" stroke="none">Developer tooling</text>
+
+    <!-- Transports -->
+    <rect x="290" y="60" width="200" height="130" rx="8" stroke="var(--accent, #2563eb)" stroke-width="2"/>
+    <text x="390" y="88" text-anchor="middle" fill="currentColor" stroke="none" font-weight="bold">MCP adapter</text>
+    <text x="390" y="112" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">stdio: shared-tool-gateway-mcp</text>
+    <text x="390" y="132" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">HTTP: POST /mcp (stateless)</text>
+    <text x="390" y="162" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">tools/list, tools/call</text>
+
+    <rect x="290" y="230" width="200" height="130" rx="8" stroke="var(--accent, #2563eb)" stroke-width="2"/>
+    <text x="390" y="258" text-anchor="middle" fill="currentColor" stroke="none" font-weight="bold">REST API</text>
+    <text x="390" y="282" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">GET /v1/tools</text>
+    <text x="390" y="302" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">POST /v1/invoke</text>
+    <text x="390" y="332" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">GET /health</text>
+
+    <!-- Gateway core -->
+    <rect x="560" y="60" width="380" height="300" rx="8" stroke="var(--success, #16a34a)" stroke-width="2"/>
+    <text x="750" y="88" text-anchor="middle" fill="currentColor" stroke="none" font-weight="bold">Gateway core</text>
+    <rect x="585" y="110" width="330" height="60" rx="6" stroke="currentColor"/>
+    <text x="750" y="136" text-anchor="middle" fill="currentColor" stroke="none">GatewayService</text>
+    <text x="750" y="156" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">validate, execute, audit, map errors</text>
+    <rect x="585" y="200" width="155" height="50" rx="6" stroke="currentColor"/>
+    <text x="662" y="230" text-anchor="middle" fill="currentColor" stroke="none" font-size="13">ToolRegistry</text>
+    <rect x="760" y="200" width="155" height="50" rx="6" stroke="currentColor"/>
+    <text x="837" y="230" text-anchor="middle" fill="currentColor" stroke="none" font-size="13">JSONL audit sink</text>
+    <rect x="585" y="280" width="330" height="60" rx="6" stroke="currentColor"/>
+    <text x="750" y="306" text-anchor="middle" fill="currentColor" stroke="none">Tools (3 read-only)</text>
+    <text x="750" y="326" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">work item, repository, documentation</text>
+
+    <!-- Data -->
+    <rect x="560" y="400" width="380" height="90" rx="8" stroke="var(--border, #9ca3af)" fill="var(--surface, #f9fafb)"/>
+    <text x="750" y="428" text-anchor="middle" fill="currentColor" stroke="none" font-weight="bold">Storage</text>
+    <text x="750" y="452" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">sample_data.json (fictional fixtures, packaged)</text>
+    <text x="750" y="472" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">var/invocations.jsonl (append-only audit)</text>
+
+    <!-- Arrows -->
+    <path d="M 220 135 L 288 125" marker-end="url(#arrow)"/>
+    <path d="M 220 205 L 288 290" marker-end="url(#arrow)"/>
+    <path d="M 220 275 L 288 290" marker-end="url(#arrow)"/>
+    <path d="M 490 125 L 583 140" marker-end="url(#arrow)"/>
+    <path d="M 490 295 L 583 150" marker-end="url(#arrow)"/>
+    <path d="M 750 360 L 750 398" marker-end="url(#arrow)"/>
+    <path d="M 650 170 L 650 198" marker-end="url(#arrow)"/>
+    <path d="M 745 170 L 790 198" marker-end="url(#arrow)"/>
+  </g>
+</svg>

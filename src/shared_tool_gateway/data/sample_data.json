@@ -1,0 +1,73 @@
+{
+  "work_items": {
+    "WI-1001": {
+      "id": "WI-1001",
+      "title": "Add deployment health checks",
+      "description": "Expose readiness and liveness checks for the payments API deployment.",
+      "status": "In Progress"
+    },
+    "WI-1002": {
+      "id": "WI-1002",
+      "title": "Rotate staging service credentials",
+      "description": "Update the staging secret rotation runbook and validate the rotation procedure.",
+      "status": "To Do"
+    },
+    "WI-1003": {
+      "id": "WI-1003",
+      "title": "Reduce build pipeline duration",
+      "description": "Cache dependency downloads and parallelize independent test jobs.",
+      "status": "Done"
+    }
+  },
+  "repositories": {
+    "payments-api": {
+      "id": "payments-api",
+      "name": "Payments API",
+      "default_branch": "main",
+      "branches": ["main", "develop", "feature/health-checks", "release/2.4"]
+    },
+    "platform-infra": {
+      "id": "platform-infra",
+      "name": "Platform Infrastructure",
+      "default_branch": "main",
+      "branches": ["main", "develop", "feature/terraform-modules"]
+    }
+  },
+  "documentation": [
+    {
+      "id": "DOC-001",
+      "title": "Service health checks",
+      "summary": "Guidance for implementing readiness and liveness endpoints in services.",
+      "content": "Readiness indicates whether an instance can accept traffic. Liveness indicates whether it should be restarted. Keep probes lightweight and avoid dependency cascades.",
+      "tags": ["health", "kubernetes", "operations"]
+    },
+    {
+      "id": "DOC-002",
+      "title": "CI pipeline conventions",
+      "summary": "Shared conventions for build, unit test, and artifact stages.",
+      "content": "Every change should run formatting, static checks, unit tests, and a repeatable build. Publish immutable versioned artifacts from protected branches.",
+      "tags": ["ci", "build", "testing", "delivery"]
+    },
+    {
+      "id": "DOC-003",
+      "title": "Secrets handling guide",
+      "summary": "Rules for keeping credentials out of source code and logs.",
+      "content": "Never commit credentials or include secret values in invocation logs. Prefer a managed secret store and rotate credentials on a defined schedule.",
+      "tags": ["security", "secrets", "logging"]
+    },
+    {
+      "id": "DOC-004",
+      "title": "Repository branching strategy",
+      "summary": "Branch naming and review expectations for engineering repositories.",
+      "content": "Use main for releasable code, short-lived feature branches for changes, and reviewed pull requests for merges.",
+      "tags": ["git", "repository", "branching"]
+    },
+    {
+      "id": "DOC-005",
+      "title": "Incident response handover",
+      "summary": "How to capture operational context during an incident handover.",
+      "content": "Record customer impact, current mitigations, owners, outstanding actions, and the next update time. Keep timelines factual.",
+      "tags": ["incident", "operations", "handover"]
+    }
+  ]
+}

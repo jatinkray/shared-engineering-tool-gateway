@@ -61,6 +61,8 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+      # QEMU emulates arm64 on the amd64 runner so one push publishes both architectures.
+      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -79,6 +81,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

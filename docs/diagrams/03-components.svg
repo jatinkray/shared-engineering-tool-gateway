@@ -1,78 +1,107 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" font-family="Helvetica, Arial, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 660" width="960" height="660" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <title>Components and ownership</title>
   <defs>
     <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"/>
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#374151"/>
     </marker>
   </defs>
-  <g color="var(--fg, #1f2937)" stroke="currentColor" fill="none">
-    <text x="20" y="28" fill="currentColor" stroke="none" font-size="18" font-weight="bold">Components and ownership</text>
+  <!-- Solid white canvas: renders the same in light and dark GitHub themes. -->
+  <rect width="960" height="660" fill="#ffffff"/>
+  <text x="20" y="32" font-size="20" font-weight="bold" fill="#1f2937">Components and ownership</text>
+  <text x="20" y="52" font-size="12" fill="#6b7280">Modules in src/shared_tool_gateway/. Arrows point from a caller to what it uses.</text>
 
-    <!-- Transport layer -->
-    <rect x="20" y="50" width="920" height="120" rx="8" stroke="var(--accent, #2563eb)" stroke-width="2"/>
-    <text x="40" y="74" fill="currentColor" stroke="none" font-weight="bold">Transport adapters (no business logic)</text>
-    <rect x="50" y="90" width="250" height="65" rx="6"/>
-    <text x="175" y="114" text-anchor="middle" fill="currentColor" stroke="none">app.py</text>
-    <text x="175" y="134" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">REST routes, error envelope,</text>
-    <text x="175" y="150" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">/mcp mount, lifespan</text>
-    <rect x="355" y="90" width="250" height="65" rx="6"/>
-    <text x="480" y="114" text-anchor="middle" fill="currentColor" stroke="none">mcp_server.py</text>
-    <text x="480" y="134" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">list_tools from registry,</text>
-    <text x="480" y="150" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">call_tool to GatewayService</text>
-    <rect x="660" y="90" width="270" height="65" rx="6"/>
-    <text x="795" y="114" text-anchor="middle" fill="currentColor" stroke="none">mcp_stdio.py</text>
-    <text x="795" y="134" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">stdio entrypoint,</text>
-    <text x="795" y="150" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">logs to stderr</text>
+  <!-- Transport layer -->
+  <rect x="20" y="70" width="920" height="120" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="40" y="94" font-weight="bold" fill="#1d4ed8">Transport adapters (no business logic)</text>
+  <g fill="#ffffff" stroke="#6b7280">
+    <rect x="50" y="110" width="250" height="65" rx="6"/>
+    <rect x="355" y="110" width="250" height="65" rx="6"/>
+    <rect x="660" y="110" width="270" height="65" rx="6"/>
+  </g>
+  <g text-anchor="middle" fill="#1f2937">
+    <text x="175" y="134" font-weight="bold">app.py</text>
+    <text x="175" y="152" font-size="12">REST routes, error envelope,</text>
+    <text x="175" y="168" font-size="12">X-Request-ID middleware, /mcp mount</text>
+    <text x="480" y="134" font-weight="bold">mcp_server.py</text>
+    <text x="480" y="152" font-size="12">list_tools from the registry,</text>
+    <text x="480" y="168" font-size="12">call_tool to GatewayService</text>
+    <text x="795" y="134" font-weight="bold">mcp_stdio.py</text>
+    <text x="795" y="152" font-size="12">stdio entry point;</text>
+    <text x="795" y="168" font-size="12">stdout carries JSON-RPC only</text>
+  </g>
 
-    <!-- Core -->
-    <rect x="20" y="200" width="920" height="130" rx="8" stroke="var(--success, #16a34a)" stroke-width="2"/>
-    <text x="40" y="224" fill="currentColor" stroke="none" font-weight="bold">Gateway core (transport independent)</text>
-    <rect x="50" y="240" width="390" height="75" rx="6"/>
-    <text x="245" y="264" text-anchor="middle" fill="currentColor" stroke="none">service.py: GatewayService</text>
-    <text x="245" y="284" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">invoke(): validate, run, audit, map errors</text>
-    <text x="245" y="302" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">fail closed on audit write error</text>
-    <rect x="470" y="240" width="200" height="75" rx="6"/>
-    <text x="570" y="264" text-anchor="middle" fill="currentColor" stroke="none">registry.py</text>
-    <text x="570" y="284" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">EngineeringTool ABC,</text>
-    <text x="570" y="302" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">ToolRegistry, errors</text>
-    <rect x="700" y="240" width="220" height="75" rx="6"/>
-    <text x="810" y="264" text-anchor="middle" fill="currentColor" stroke="none">audit.py</text>
-    <text x="810" y="284" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">JsonlAuditSink</text>
-    <text x="810" y="302" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">append-only, locked</text>
+  <!-- Core -->
+  <rect x="20" y="220" width="920" height="130" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="920" y="244" text-anchor="end" font-weight="bold" fill="#15803d">Gateway core (transport independent)</text>
+  <g fill="#ffffff" stroke="#6b7280">
+    <rect x="50" y="260" width="390" height="75" rx="6"/>
+    <rect x="470" y="260" width="200" height="75" rx="6"/>
+    <rect x="700" y="260" width="220" height="75" rx="6"/>
+  </g>
+  <g text-anchor="middle" fill="#1f2937">
+    <text x="245" y="284" font-weight="bold">service.py: GatewayService</text>
+    <text x="245" y="304" font-size="12">invoke(): validate, run, audit, map errors</text>
+    <text x="245" y="322" font-size="12">fail closed on audit write error</text>
+    <text x="570" y="284" font-weight="bold">registry.py</text>
+    <text x="570" y="304" font-size="12">EngineeringTool ABC,</text>
+    <text x="570" y="322" font-size="12">ToolRegistry, errors</text>
+    <text x="810" y="284" font-weight="bold">audit.py</text>
+    <text x="810" y="304" font-size="12">JsonlAuditSink</text>
+    <text x="810" y="322" font-size="12">append-only, locked</text>
+  </g>
 
-    <!-- Tools -->
-    <rect x="20" y="350" width="920" height="110" rx="8" stroke="var(--border, #9ca3af)" stroke-width="2"/>
-    <text x="40" y="374" fill="currentColor" stroke="none" font-weight="bold">Tools (one module each, registered in tools/__init__.py)</text>
-    <rect x="50" y="390" width="250" height="55" rx="6"/>
-    <text x="175" y="414" text-anchor="middle" fill="currentColor" stroke="none">work_item.py</text>
-    <text x="175" y="432" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">get_work_item</text>
-    <rect x="355" y="390" width="250" height="55" rx="6"/>
-    <text x="480" y="414" text-anchor="middle" fill="currentColor" stroke="none">repository.py</text>
-    <text x="480" y="432" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">get_repository_info</text>
-    <rect x="660" y="390" width="270" height="55" rx="6"/>
-    <text x="795" y="414" text-anchor="middle" fill="currentColor" stroke="none">documentation.py</text>
-    <text x="795" y="432" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">search_documentation</text>
+  <!-- Tools -->
+  <rect x="20" y="370" width="920" height="110" rx="8" fill="#f9fafb" stroke="#9ca3af" stroke-width="2"/>
+  <text x="40" y="394" font-weight="bold" fill="#1f2937">Tools (one module each, registered in tools/__init__.py)</text>
+  <g fill="#ffffff" stroke="#6b7280">
+    <rect x="50" y="410" width="250" height="55" rx="6"/>
+    <rect x="355" y="410" width="250" height="55" rx="6"/>
+    <rect x="660" y="410" width="270" height="55" rx="6"/>
+  </g>
+  <g text-anchor="middle" fill="#1f2937">
+    <text x="175" y="434" font-weight="bold">work_item.py</text>
+    <text x="175" y="452" font-size="12">get_work_item</text>
+    <text x="480" y="434" font-weight="bold">repository.py</text>
+    <text x="480" y="452" font-size="12">get_repository_info</text>
+    <text x="795" y="434" font-weight="bold">documentation.py</text>
+    <text x="795" y="452" font-size="12">search_documentation</text>
+  </g>
 
-    <!-- Support -->
-    <rect x="20" y="490" width="920" height="120" rx="8" stroke="var(--border, #9ca3af)"/>
-    <text x="40" y="514" fill="currentColor" stroke="none" font-weight="bold">Support</text>
-    <rect x="50" y="530" width="200" height="60" rx="6"/>
-    <text x="150" y="556" text-anchor="middle" fill="currentColor" stroke="none">config.py</text>
-    <text x="150" y="574" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">env settings, startup checks</text>
-    <rect x="280" y="530" width="200" height="60" rx="6"/>
-    <text x="380" y="556" text-anchor="middle" fill="currentColor" stroke="none">logging_config.py</text>
-    <text x="380" y="574" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">JSON lines, stream choice</text>
-    <rect x="510" y="530" width="200" height="60" rx="6"/>
-    <text x="610" y="556" text-anchor="middle" fill="currentColor" stroke="none">data_store.py</text>
-    <text x="610" y="574" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">loads sample_data.json</text>
-    <rect x="740" y="530" width="180" height="60" rx="6"/>
-    <text x="830" y="556" text-anchor="middle" fill="currentColor" stroke="none">main.py</text>
-    <text x="830" y="574" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">uvicorn entry point</text>
+  <!-- Support -->
+  <rect x="20" y="510" width="920" height="130" rx="8" fill="#f9fafb" stroke="#9ca3af"/>
+  <text x="40" y="534" font-weight="bold" fill="#1f2937">Support</text>
+  <g fill="#ffffff" stroke="#6b7280">
+    <rect x="40" y="550" width="168" height="70" rx="6"/>
+    <rect x="220" y="550" width="168" height="70" rx="6"/>
+    <rect x="400" y="550" width="168" height="70" rx="6"/>
+    <rect x="580" y="550" width="168" height="70" rx="6"/>
+    <rect x="760" y="550" width="168" height="70" rx="6"/>
+  </g>
+  <g text-anchor="middle" fill="#1f2937">
+    <text x="124" y="576" font-weight="bold">config.py</text>
+    <text x="124" y="594" font-size="12">env settings,</text>
+    <text x="124" y="610" font-size="12">startup checks</text>
+    <text x="304" y="576" font-weight="bold">logging_config.py</text>
+    <text x="304" y="594" font-size="12">structlog JSON lines,</text>
+    <text x="304" y="610" font-size="12">redaction, uvicorn</text>
+    <text x="484" y="576" font-weight="bold">telemetry.py</text>
+    <text x="484" y="594" font-size="12">OpenTelemetry spans,</text>
+    <text x="484" y="610" font-size="12">metrics, OTLP export</text>
+    <text x="664" y="576" font-weight="bold">data_store.py</text>
+    <text x="664" y="594" font-size="12">loads</text>
+    <text x="664" y="610" font-size="12">sample_data.json</text>
+    <text x="844" y="576" font-weight="bold">main.py</text>
+    <text x="844" y="594" font-size="12">uvicorn app,</text>
+    <text x="844" y="610" font-size="12">serve() entry point</text>
+  </g>
 
-    <!-- Dependency arrows: transports -> core -> tools -->
-    <path d="M 175 155 L 245 238" marker-end="url(#a3)"/>
-    <path d="M 480 155 L 300 238" marker-end="url(#a3)"/>
-    <path d="M 795 155 L 400 238" marker-end="url(#a3)"/>
-    <path d="M 245 315 L 245 348" marker-end="url(#a3)"/>
-    <path d="M 570 315 L 480 388" marker-end="url(#a3)"/>
+  <!-- Dependency arrows: transports -> core -> tools -->
+  <g stroke="#374151" stroke-width="1.5" fill="none" marker-end="url(#a3)">
+    <path d="M 175 175 L 245 258"/>
+    <path d="M 480 175 L 300 258"/>
+    <path d="M 795 175 L 400 258"/>
+    <path d="M 245 335 L 245 368"/>
+    <path d="M 440 297 L 468 297"/>
+    <path d="M 340 335 L 340 343 L 810 343 L 810 337"/>
   </g>
 </svg>

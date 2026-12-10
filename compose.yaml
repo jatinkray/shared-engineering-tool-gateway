@@ -1,0 +1,121 @@
+# Local stack: the gateway on real backends (Gitea, Meilisearch), with telemetry in parqtel.
+#
+#   docker compose up --build        # gateway :8000, parqtel UI :8080/ui, Gitea :3000
+#   docker compose down -v           # remove containers and all seeded data
+#
+# All data is fictional and seeded from the gateway's packaged sample data. Credentials below are
+# local-only defaults; override them in compose/.env (see compose/.env.example).
+
+name: tool-gateway
+
+x-meili-key: &meili-key ${MEILI_KEY:-local-dev-meili-key}
+
+services:
+  gateway:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      TOOL_BACKEND: real
+      GITEA_URL: http://gitea:3000
+      GITEA_TOKEN_FILE: /shared/gitea_token
+      GITEA_ORG: engineering
+      MEILI_URL: http://meilisearch:7700
+      MEILI_KEY: *meili-key
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # parqtel accepts OTLP over HTTP on its main port.
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://parqtel:8080
+      OTEL_SERVICE_NAME: shared-engineering-tool-gateway
+    volumes:
+      - gateway-audit:/app/var
+      - seed-shared:/shared:ro
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      parqtel: { condition: service_healthy }
+    restart: unless-stopped
+
+  gitea:
+    image: gitea/gitea:1.22
+    environment:
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__database__DB_TYPE: sqlite3
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__server__ROOT_URL: http://localhost:3000/
+    ports: ["3000:3000"]
+    volumes: [gitea-data:/data]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Creates the admin user the seed authenticates as. Idempotent: an existing user is kept.
+  gitea-admin:
+    image: gitea/gitea:1.22
+    user: git
+    volumes: [gitea-data:/data]
+    environment:
+      GITEA_ADMIN_PASSWORD: ${GITEA_ADMIN_PASSWORD:-local-dev-admin-pass}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        gitea admin user list --admin | grep -q gateway-admin ||
+        gitea admin user create --admin --username gateway-admin
+        --password "$$GITEA_ADMIN_PASSWORD" --email gateway-admin@example.test
+        --must-change-password=false
+    depends_on:
+      gitea: { condition: service_healthy }
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.10
+    environment:
+      MEILI_MASTER_KEY: *meili-key
+      MEILI_ENV: development
+      MEILI_NO_ANALYTICS: "true"
+    ports: ["7700:7700"]
+    volumes: [meili-data:/meili_data]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:7700/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  seed:
+    image: python:3.14-slim
+    environment:
+      GITEA_URL: http://gitea:3000
+      GITEA_ADMIN_USER: gateway-admin
+      GITEA_ADMIN_PASSWORD: ${GITEA_ADMIN_PASSWORD:-local-dev-admin-pass}
+      MEILI_URL: http://meilisearch:7700
+      MEILI_KEY: *meili-key
+      SEED_DATA: /data/sample_data.json
+      TOKEN_FILE: /shared/gitea_token
+    volumes:
+      - ./compose/seed:/seed:ro
+      - ./src/shared_tool_gateway/data:/data:ro
+      - seed-shared:/shared
+    # The gateway runs as UID 10001 and only needs to read the token.
+    command: ["sh", "-c", "python /seed/seed.py && chown 10001 /shared/gitea_token && chmod 400 /shared/gitea_token"]
+    depends_on:
+      gitea-admin: { condition: service_completed_successfully }
+      meilisearch: { condition: service_healthy }
+
+  parqtel:
+    image: ghcr.io/parqtel/parqtel-oss:0.5.0
+    ports: ["8080:8080"]
+    # /data is the image's own data dir, owned by its non-root user; a named volume there inherits it.
+    volumes: [parqtel-data:/data]
+    healthcheck:
+      # The scratch image has no shell or curl; it ships its own probe binary.
+      test: ["CMD", "/usr/local/bin/healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  gateway-audit:
+  gitea-data:
+  meili-data:
+  parqtel-data:
+  seed-shared:

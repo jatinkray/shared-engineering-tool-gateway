@@ -158,40 +158,64 @@ def seed_gitea(data: dict[str, Any]) -> None:
         ok(status)
 
 
-def _meili_task(auth: dict[str, str], task: dict[str, Any], what: str) -> None:
-    """Wait for one Meilisearch task; Meilisearch applies writes asynchronously."""
+def _meili_task(
+    auth: dict[str, str], task: dict[str, Any], what: str, allow: tuple[str, ...] = ()
+) -> None:
+    """Wait for one Meilisearch task; Meilisearch applies writes asynchronously.
+
+    A task that fails with an error code in ``allow`` counts as done (for example
+    ``index_already_exists`` on a rerun). Any other failure stops the seed, naming the code.
+    """
     for _ in range(60):
         _, state = call("GET", f"{MEILI}/tasks/{task['taskUid']}", headers=auth)
         if state and state.get("status") == "succeeded":
             return
         if state and state.get("status") == "failed":
-            sys.exit(f"seed failed: Meilisearch rejected the {what}")
+            code = (state.get("error") or {}).get("code")
+            if code in allow:
+                return
+            sys.exit(f"seed failed: Meilisearch rejected the {what} ({code})")
         time.sleep(1)
     sys.exit(f"seed failed: Meilisearch did not finish the {what} in 60s")
 
 
-def seed_meili(preseed: dict[str, Any]) -> None:
-    auth = {"Authorization": f"Bearer {MEILI_KEY}"}
-    index = f"{MEILI}/indexes/{INDEX}"
-    status, task = call("POST", f"{MEILI}/indexes", {"uid": INDEX, "primaryKey": "id"}, auth)
+def _create_index(auth: dict[str, str], uid: str) -> None:
+    status, task = call("POST", f"{MEILI}/indexes", {"uid": uid, "primaryKey": "id"}, auth)
     ok(status, 202)
-    # An existing index makes this task fail with index_already_exists; that is the rerun case.
-    for _ in range(60):
-        _, state = call("GET", f"{MEILI}/tasks/{task['taskUid']}", headers=auth)
-        if state and state.get("status") in ("succeeded", "failed"):
-            break
-        time.sleep(1)
+    _meili_task(auth, task, f"index {uid}", allow=("index_already_exists",))
+
+
+def _delete_index(auth: dict[str, str], uid: str) -> None:
+    status, task = call("DELETE", f"{MEILI}/indexes/{uid}", headers=auth)
+    ok(status, 202, 404)  # 404: nothing to delete
+    if status == 202:
+        _meili_task(auth, task, f"removal of index {uid}", allow=("index_not_found",))
+
+
+def seed_meili(preseed: dict[str, Any]) -> None:
+    """Load the preseed into a staging index, then swap it in.
+
+    The live index is never emptied: if the settings or documents are rejected, the seed exits
+    with the old index still serving. A swap needs both indexes to exist, so the first run creates
+    an empty live index before swapping.
+    """
+    auth = {"Authorization": f"Bearer {MEILI_KEY}"}
+    staging = f"{INDEX}_next"
+    _delete_index(auth, staging)  # leftover from a run that failed before its swap
+    _create_index(auth, staging)
     # Settings first, so documents are indexed with the final ranking and synonyms.
-    status, task = call("PATCH", f"{index}/settings", preseed["settings"], auth)
+    status, task = call("PATCH", f"{MEILI}/indexes/{staging}/settings", preseed["settings"], auth)
     ok(status, 202)
     _meili_task(auth, task, "index settings")
-    # Replace the whole set, so a document removed from the preseed file leaves the index too.
-    status, task = call("DELETE", f"{index}/documents", headers=auth)
-    ok(status, 202)
-    _meili_task(auth, task, "document reset")
-    status, task = call("POST", f"{index}/documents", preseed["documents"], auth)
+    status, task = call("POST", f"{MEILI}/indexes/{staging}/documents", preseed["documents"], auth)
     ok(status, 202)
     _meili_task(auth, task, "documentation documents")
+    _create_index(auth, INDEX)
+    status, task = call("POST", f"{MEILI}/swap-indexes", [{"indexes": [INDEX, staging]}], auth)
+    ok(status, 202)
+    _meili_task(auth, task, "index swap")
+    # After the swap, staging holds the previous live documents.
+    _delete_index(auth, staging)
 
 
 def main() -> None:

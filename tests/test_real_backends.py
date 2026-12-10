@@ -25,6 +25,13 @@ from shared_tool_gateway.tools.meilisearch import MeiliDocumentationTool
 from shared_tool_gateway.tools.repository import GetRepositoryInfoInput
 from shared_tool_gateway.tools.work_item import GetWorkItemInput
 
+
+@pytest.fixture(autouse=True)
+def _jsonl_audit(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The default audit backend is postgres, which needs a database. These tests read settings or
+    # build apps without one, so they use the file sink.
+    monkeypatch.setenv("AUDIT_BACKEND", "jsonl")
+
 LEAK = "UPSTREAM-SECRET-41c"
 
 Handler = Callable[[httpx.Request], httpx.Response]

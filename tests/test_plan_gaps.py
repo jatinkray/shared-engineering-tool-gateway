@@ -17,6 +17,13 @@ from shared_tool_gateway.app import create_app
 from shared_tool_gateway.config import Settings
 from shared_tool_gateway.registry import EngineeringTool, ToolRegistry
 
+
+@pytest.fixture(autouse=True)
+def _jsonl_audit(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The default audit backend is postgres, which needs a database. These tests read settings or
+    # build apps without one, so they use the file sink.
+    monkeypatch.setenv("AUDIT_BACKEND", "jsonl")
+
 REPO = Path(__file__).resolve().parent.parent
 
 

@@ -75,7 +75,12 @@ def test_smoke_01_runtime_install_without_dev_extras(installed_wheel: Path) -> N
 # SMOKE-02: the HTTP entry point serves /health, /v1/tools, and /v1/invoke, with JSON-only stdout.
 def test_smoke_02_http_entrypoint(installed_wheel: Path, tmp_path: Path) -> None:
     port = _free_port()
-    env = {**os.environ, "PORT": str(port), "AUDIT_LOG_PATH": str(tmp_path / "a.jsonl")}
+    env = {
+        **os.environ,
+        "PORT": str(port),
+        "AUDIT_BACKEND": "jsonl",
+        "AUDIT_LOG_PATH": str(tmp_path / "a.jsonl"),
+    }
     proc = subprocess.Popen(
         [_bin(installed_wheel, "shared-tool-gateway-serve")],
         env=env,
@@ -105,7 +110,7 @@ def test_smoke_02_http_entrypoint(installed_wheel: Path, tmp_path: Path) -> None
 
 # SMOKE-03: the stdio entry point answers initialize on stdout and keeps stderr JSON-only.
 def test_smoke_03_stdio_entrypoint(installed_wheel: Path, tmp_path: Path) -> None:
-    env = {**os.environ, "AUDIT_LOG_PATH": str(tmp_path / "s.jsonl")}
+    env = {**os.environ, "AUDIT_BACKEND": "jsonl", "AUDIT_LOG_PATH": str(tmp_path / "s.jsonl")}
     request = json.dumps(
         {
             "jsonrpc": "2.0",

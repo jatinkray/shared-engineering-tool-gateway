@@ -102,7 +102,7 @@ jobs:
           push: false
           tags: shared-engineering-tool-gateway:ci
       - name: Scan image for fixable CRITICAL and HIGH CVEs
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: shared-engineering-tool-gateway:ci
           severity: CRITICAL,HIGH

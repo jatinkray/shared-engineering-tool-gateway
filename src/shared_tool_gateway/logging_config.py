@@ -140,6 +140,10 @@ def configure_logging(level: str = "INFO", stream: str = "stderr") -> None:
     # line.
     handler.setFormatter(JsonFormatter())
     root.handlers = [handler]
+    # httpx and httpcore log every upstream request URL at INFO. Those URLs carry submitted tool
+    # input (e.g. ?q=WI-1001), which the gateway never logs, so only their warnings get through.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(max(numeric, logging.WARNING))
 
     structlog.configure(
         processors=_processors(),

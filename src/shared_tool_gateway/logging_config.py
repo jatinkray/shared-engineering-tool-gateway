@@ -44,7 +44,7 @@ def bind_transport(transport: Transport) -> None:
     _transport.set(transport)
 
 
-def _redact(_: Any, __: str, event_dict: MutableMapping[str, Any]) -> MutableMapping[str, Any]:
+def _redact(_: Any, __: str, event_dict: MutableMapping[str, Any]) -> dict[str, Any]:
     """Mask sensitive keys at any depth so submitted values or secrets never reach a log line."""
 
     def scrub(value: Any) -> Any:
@@ -91,7 +91,8 @@ class JsonFormatter(logging.Formatter):
 
     RESERVED = set(logging.makeLogRecord({}).__dict__) | {"message", "asctime"}
 
-    def format(self, record: logging.LogRecord) -> str:
+    def event(self, record: logging.LogRecord) -> dict[str, Any]:
+        """The redacted event dict for one record. The OTLP log handler exports the same fields."""
         if isinstance(record.msg, Mapping):
             event: dict[str, Any] = dict(record.msg)
             event.pop("_record", None)
@@ -112,7 +113,10 @@ class JsonFormatter(logging.Formatter):
         transport = _transport.get()
         if transport is not None:
             event.setdefault("transport", transport)
-        return json.dumps(_redact(None, "", event), default=str, separators=(",", ":"))
+        return _redact(None, "", event)
+
+    def format(self, record: logging.LogRecord) -> str:
+        return json.dumps(self.event(record), default=str, separators=(",", ":"))
 
 
 def _processors() -> list[Any]:

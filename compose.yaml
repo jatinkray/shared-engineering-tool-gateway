@@ -12,11 +12,28 @@ name: tool-gateway
 x-meili-key: &meili-key ${MEILI_KEY:-local-dev-meili-key}
 
 services:
+  # The shared audit store. Every gateway replica writes here, so audit is not tied to one disk.
+  audit-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: audit
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: ${AUDIT_DB_PASSWORD:-local-dev-audit-pass}
+    ports: ["5432:5432"]
+    volumes: [audit-db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gateway -d audit"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
   gateway:
     build: .
     ports: ["8000:8000"]
     environment:
       TOOL_BACKEND: real
+      AUDIT_BACKEND: postgres
+      AUDIT_DATABASE_URL: postgresql://gateway:${AUDIT_DB_PASSWORD:-local-dev-audit-pass}@audit-db:5432/audit
       GITEA_URL: http://gitea:3000
       GITEA_TOKEN_FILE: /shared/gitea_token
       GITEA_ORG: engineering
@@ -30,11 +47,11 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://parqtel:8080
       OTEL_SERVICE_NAME: shared-engineering-tool-gateway
     volumes:
-      - gateway-audit:/app/var
       - seed-shared:/shared:ro
     depends_on:
       seed: { condition: service_completed_successfully }
       parqtel: { condition: service_healthy }
+      audit-db: { condition: service_healthy }
     restart: unless-stopped
 
   # Fault injection, opt-in: `docker compose --profile faults up -d --build`.
@@ -52,6 +69,8 @@ services:
       MEILI_URL: http://wiremock:8080
       # Shorter than the 3s stubbed delay, so the slow stub exercises the timeout path.
       TOOL_HTTP_TIMEOUT: "1"
+      AUDIT_BACKEND: postgres
+      AUDIT_DATABASE_URL: postgresql://gateway:${AUDIT_DB_PASSWORD:-local-dev-audit-pass}@audit-db:5432/audit
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Same parqtel as the main gateway; the service name keeps the two apart on the dashboard.
       OTEL_TRACES_EXPORTER: otlp
@@ -59,10 +78,10 @@ services:
       OTEL_LOGS_EXPORTER: otlp
       OTEL_EXPORTER_OTLP_ENDPOINT: http://parqtel:8080
       OTEL_SERVICE_NAME: shared-engineering-tool-gateway-faults
-    volumes: [gateway-faults-audit:/app/var]
     depends_on:
       wiremock: { condition: service_healthy }
       parqtel: { condition: service_healthy }
+      audit-db: { condition: service_healthy }
 
   wiremock:
     profiles: [faults]
@@ -179,8 +198,7 @@ services:
       retries: 40
 
 volumes:
-  gateway-audit:
-  gateway-faults-audit:
+  audit-db-data:
   gitea-data:
   grafana-data:
   meili-data:

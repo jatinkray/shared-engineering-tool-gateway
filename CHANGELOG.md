@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- **Breaking:** the audit sink defaults to Postgres (`AUDIT_BACKEND=postgres`, `AUDIT_DATABASE_URL` required). Each
+  event is committed before the result is returned, so audit is shared across replicas and fails closed. Set
+  `AUDIT_BACKEND=jsonl` for the previous local-file behavior.
+- Compose runs an `audit-db` Postgres service that both gateways write to, replacing the per-container JSONL volume.
+
+### Changed
 - **Breaking:** metrics are renamed to Prometheus form so PromQL backends can query them.
   `gateway.tool.invocations` is now `gateway_tool_invocations_total`, `gateway.tool.duration` is now
   `gateway_tool_duration_ms`, and the labels are `tool_name`, `outcome`, and `error_code`. Span attributes are

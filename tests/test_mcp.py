@@ -201,7 +201,7 @@ def test_mcp_08_stdio_entrypoint_round_trip(tmp_path: Path) -> None:
     params = StdioServerParameters(
         command=sys.executable,
         args=["-m", "shared_tool_gateway.mcp_stdio"],
-        env={"AUDIT_LOG_PATH": str(tmp_path / "stdio.jsonl"), "PATH": ""},
+        env={"AUDIT_BACKEND": "jsonl", "AUDIT_LOG_PATH": str(tmp_path / "stdio.jsonl"), "PATH": ""},
     )
 
     async def main():

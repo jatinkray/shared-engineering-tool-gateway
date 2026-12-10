@@ -520,7 +520,7 @@ def _stdio_proc(audit: Path) -> subprocess.Popen:
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
-        env={"AUDIT_LOG_PATH": str(audit), "PATH": ""},
+        env={"AUDIT_BACKEND": "jsonl", "AUDIT_LOG_PATH": str(audit), "PATH": ""},
     )
 
 

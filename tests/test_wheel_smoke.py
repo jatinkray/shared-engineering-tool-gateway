@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import time
+import tomllib
 import urllib.request
 from pathlib import Path
 
@@ -65,7 +66,10 @@ def test_smoke_01_runtime_install_without_dev_extras(installed_wheel: Path) -> N
         capture_output=True,
         text=True,
     )
-    assert out.stdout.strip() == "0.1.0"
+    version = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+        "version"
+    ]
+    assert out.stdout.strip() == version
 
 
 # SMOKE-02: the HTTP entry point serves /health, /v1/tools, and /v1/invoke, with JSON-only stdout.

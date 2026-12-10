@@ -305,7 +305,7 @@ def test_mnt_01(client):
 def test_pkg_04(client, project_version):
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     health_example = readme.split("### Health", 1)[1].split("```json", 1)[1].split("```", 1)[0]
-    assert project_version == __version__ == json.loads(health_example)["version"] == "0.1.0"
+    assert project_version == __version__ == json.loads(health_example)["version"]
     assert client.get("/health").json()["version"] == project_version
 
 

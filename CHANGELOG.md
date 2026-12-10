@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1]
+
 ### Added
 - Structured logging, release versioning, and CI gates (ruff, mypy strict, coverage at 90%).
 - `__version__` is read from installed package metadata; `pyproject.toml` is the single version source.

@@ -93,7 +93,7 @@ validated config only; the uvicorn command line owns the bind address and port.
 {
   "status": "ok",
   "service": "shared-engineering-tool-gateway",
-  "version": "0.1.0"
+  "version": "0.1.1"
 }
 ```
 
@@ -224,7 +224,7 @@ python -m build
 Install the built wheel in another environment with:
 
 ```bash
-python -m pip install dist/shared_engineering_tool_gateway-0.1.0-py3-none-any.whl
+python -m pip install dist/shared_engineering_tool_gateway-0.1.1-py3-none-any.whl
 uvicorn shared_tool_gateway.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -233,10 +233,10 @@ uvicorn shared_tool_gateway.main:app --host 127.0.0.1 --port 8000
 ## Container packaging
 
 ```bash
-docker build -t shared-engineering-tool-gateway:0.1.0 .
+docker build -t shared-engineering-tool-gateway:0.1.1 .
 docker run --rm -p 8000:8000 \
   -v "$PWD/var:/app/var" \
-  shared-engineering-tool-gateway:0.1.0
+  shared-engineering-tool-gateway:0.1.1
 ```
 
 The audit directory is mounted so invocation records persist outside the disposable container.

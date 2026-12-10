@@ -362,8 +362,11 @@ def test_pkg_01_build_produces_wheel_and_sdist(tmp_path: Path) -> None:
         check=True,
         capture_output=True,
     )
-    assert list(tmp_path.glob("shared_engineering_tool_gateway-0.1.0-py3-none-any.whl"))
-    assert list(tmp_path.glob("shared_engineering_tool_gateway-0.1.0.tar.gz"))
+    version = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+        "version"
+    ]
+    assert list(tmp_path.glob(f"shared_engineering_tool_gateway-{version}-py3-none-any.whl"))
+    assert list(tmp_path.glob(f"shared_engineering_tool_gateway-{version}.tar.gz"))
 
 
 # D13 / CFG-10: an empty AUDIT_LOG_PATH is rejected at startup, not on the first request.

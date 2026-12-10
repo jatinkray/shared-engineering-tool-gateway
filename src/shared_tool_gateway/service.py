@@ -68,9 +68,10 @@ class GatewayService:
     def registry(self) -> ToolRegistry:
         return self._registry
 
-    def _record(self, event: dict[str, Any]) -> bool:
+    async def _record(self, event: dict[str, Any]) -> bool:
+        # The sink may block on a database round trip, so it runs off the event loop.
         try:
-            self._sink.record(event)
+            await run_in_threadpool(self._sink.record, event)
         except OSError as exc:
             # Log the exception type only; the path or payload could carry sensitive data.
             logger.error(
@@ -105,11 +106,11 @@ class GatewayService:
         def elapsed_ms() -> float:
             return round((time.perf_counter() - started) * 1000, 3)
 
-        def fail(
+        async def fail(
             code: str, message: str, status: int, details: list[dict[str, Any]] | None = None
         ) -> InvocationOutcome:
             # Fail closed: an invocation that cannot be audited is not answered.
-            if not self._record(
+            if not await self._record(
                 _audit_event(
                     invocation_id, tool_name, "failure", elapsed_ms(), code, current_trace_id()
                 )
@@ -127,12 +128,12 @@ class GatewayService:
 
         tool = self._registry.get(tool_name)
         if tool is None:
-            return fail("TOOL_NOT_FOUND", f"Tool '{tool_name}' is not registered.", 404)
+            return await fail("TOOL_NOT_FOUND", f"Tool '{tool_name}' is not registered.", 404)
 
         try:
             validated = tool.input_model.model_validate(raw_input)
         except ValidationError as exc:
-            return fail(
+            return await fail(
                 "INPUT_VALIDATION_FAILED",
                 "Tool input did not match the published input schema.",
                 422,
@@ -144,7 +145,7 @@ class GatewayService:
             # stay responsive (D7).
             result = await run_in_threadpool(tool.execute, validated)
         except ResourceNotFoundError as exc:
-            return fail("RESOURCE_NOT_FOUND", str(exc), 404)
+            return await fail("RESOURCE_NOT_FOUND", str(exc), 404)
         except Exception as exc:  # noqa: BLE001 - boundary: every tool failure becomes a 502 envelope
             # Only the exception type is logged; its message may contain sensitive values.
             logger.error(
@@ -155,10 +156,12 @@ class GatewayService:
                     "error_type": type(exc).__name__,
                 },
             )
-            return fail("TOOL_EXECUTION_FAILED", "The tool could not complete the request.", 502)
+            return await fail(
+                "TOOL_EXECUTION_FAILED", "The tool could not complete the request.", 502
+            )
 
         duration_ms = elapsed_ms()
-        if not self._record(
+        if not await self._record(
             _audit_event(invocation_id, tool_name, "success", duration_ms, None, current_trace_id())
         ):
             return _unrecorded(invocation_id, tool_name)

@@ -104,3 +104,53 @@ def test_live_postgres_row_is_committed_and_readable() -> None:
         assert row is not None and row[0]["tool_name"] == "get_work_item"
     finally:
         sink.close()
+
+
+class _GatedSink:
+    """Blocks the first write until released; later writes return at once."""
+
+    def __init__(self) -> None:
+        import threading
+
+        self.gate = threading.Event()
+        self.entered = threading.Event()
+        self._first = True
+        self._lock = threading.Lock()
+
+    def record(self, event: dict) -> None:
+        with self._lock:
+            first, self._first = self._first, False
+        if first:
+            self.entered.set()
+            assert self.gate.wait(timeout=10), "gate never released"
+
+
+def test_slow_audit_write_does_not_block_other_requests() -> None:
+    # A delayed database write must hold only its own request. Another request on the same event
+    # loop has to answer while the slow write is still waiting, on both the success and the
+    # failure paths (the failure path awaits the audit write too).
+    import asyncio
+
+    import httpx
+
+    sink = _GatedSink()
+    app = create_app(settings=Settings(), audit_sink=sink)
+    body_ok = {"tool_name": "get_work_item", "input": {"work_item_id": "WI-1001"}}
+    body_bad = {"tool_name": "get_work_item", "input": {"work_item_id": "bad"}}
+
+    async def run() -> tuple[int, int]:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            slow = asyncio.create_task(client.post("/v1/invoke", json=body_ok))
+            # Wait until the slow write is inside the sink, holding a worker thread.
+            while not sink.entered.is_set():
+                await asyncio.sleep(0.01)
+            # A validation failure needs its own audit write; it must complete while the slow one
+            # is still blocked.
+            fast = await asyncio.wait_for(client.post("/v1/invoke", json=body_bad), timeout=5)
+            assert not slow.done(), "slow request finished before its write was released"
+            sink.gate.set()
+            slow_response = await asyncio.wait_for(slow, timeout=10)
+            return fast.status_code, slow_response.status_code
+
+    assert asyncio.run(run()) == (422, 200)

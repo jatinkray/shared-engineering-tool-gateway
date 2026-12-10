@@ -1,0 +1,84 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shared-engineering-tool-gateway"
+version = "0.1.0"
+description = "A common discovery and invocation API for engineering tools"
+readme = "README.md"
+requires-python = ">=3.14"
+license = "MIT"
+authors = [{ name = "Engineering Platform Team" }]
+dependencies = [
+  "fastapi>=0.115,<1.0",
+  "uvicorn[standard]>=0.30,<1.0",
+  "pydantic>=2.8,<3.0",
+  "mcp>=1.2,<2.0",
+  "opentelemetry-api>=1.30,<2.0",
+  "opentelemetry-sdk>=1.30,<2.0",
+  "opentelemetry-exporter-otlp-proto-http>=1.30,<2.0",
+  "structlog>=24.1,<26.0",
+]
+
+[project.scripts]
+shared-tool-gateway-mcp = "shared_tool_gateway.mcp_stdio:main"
+shared-tool-gateway-serve = "shared_tool_gateway.main:serve"
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3,<10.0",
+  "pytest-cov>=5.0,<7.0",
+  "httpx>=0.27,<1.0",
+  "build>=1.2,<2.0",
+  "ruff>=0.6,<1.0",
+  "mypy>=1.10,<2.0",
+  "schemathesis>=3.30,<5.0",
+  "hypothesis>=6.100,<7.0",
+  "pip-audit>=2.7,<3.0",
+]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+shared_tool_gateway = ["data/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["slow: builds and installs the wheel; run in the packaging job"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+# Build output and virtualenvs are not source; lint only what we own.
+extend-exclude = ["build", "dist", ".venv", "*.egg-info"]
+
+[tool.ruff.lint]
+# Correctness, imports, and simplification. Style-only rule groups (PL*, RUF*) are left off: they flag
+# deliberate patterns here (module-level state for telemetry setup, literal test expectations).
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "BLE"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E501"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["src/shared_tool_gateway"]
+warn_unused_ignores = true
+ignore_missing_imports = false
+
+[tool.coverage.run]
+source = ["shared_tool_gateway"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 90
+skip_covered = false

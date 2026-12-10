@@ -293,7 +293,9 @@ logs and spans, which parqtel serves as JSON. The dashboard lives in `compose/gr
 - **Logs:** all gateway logs, and a warnings-and-errors view.
 
 The **Gateway** variable switches between the main gateway and the fault-injection gateway from the `faults`
-profile; the **Tool** variable filters by tool.
+profile. The **Tool** variable filters every panel: metrics by `tool_name`, invocation spans by
+`gateway.tool.name`, and logs by `tool_name`. With a single tool selected, log lines that belong to no tool
+(startup and access lines) are hidden; select **All** to see them.
 
 The `faults` profile adds WireMock and a second gateway on `:8001` whose upstreams all fail: HTTP 500,
 503, and 429, a response slower than its 1 s timeout, a TCP reset, and a non-JSON body. Each must come back as a

@@ -645,7 +645,7 @@
             "params": [
               {
                 "key": "q",
-                "value": "service.name=\"$service\" name=\"gateway.invoke\""
+                "value": "service.name=\"$service\" name=\"gateway.invoke\" gateway.tool.name=~\"^(?:${tool:regex})$\""
               },
               {
                 "key": "limit",
@@ -816,7 +816,7 @@
             "params": [
               {
                 "key": "q",
-                "value": "service.name=\"$service\" name=\"gateway.invoke\" gateway.outcome=\"failure\""
+                "value": "service.name=\"$service\" name=\"gateway.invoke\" gateway.outcome=\"failure\" gateway.tool.name=~\"^(?:${tool:regex})$\""
               },
               {
                 "key": "limit",
@@ -986,7 +986,7 @@
             "params": [
               {
                 "key": "q",
-                "value": "service.name=\"$service\" name=\"gateway.invoke\""
+                "value": "service.name=\"$service\" name=\"gateway.invoke\" gateway.tool.name=~\"^(?:${tool:regex})$\""
               },
               {
                 "key": "limit",
@@ -1155,7 +1155,7 @@
             "params": [
               {
                 "key": "query",
-                "value": "{service.name=\"$service\"}"
+                "value": "{service.name=\"$service\", tool_name=~\"^(?:${tool:regex})$\"}"
               },
               {
                 "key": "limit",
@@ -1324,7 +1324,7 @@
             "params": [
               {
                 "key": "query",
-                "value": "{service.name=\"$service\"}"
+                "value": "{service.name=\"$service\", tool_name=~\"^(?:${tool:regex})$\"}"
               },
               {
                 "key": "severity_min",

@@ -1,0 +1,6 @@
+# CVE-2025-47273 (setuptools 70.3.0, fixed in 78.1.1, HIGH)
+# Inherited from the upstream python:3.14-slim base image: the same finding appears in the unmodified
+# base image, and no patched 3.14 slim tag is currently published. The gateway does not use setuptools
+# at runtime; the runtime stage upgrades it, but the scanner still reads the base layer's record.
+# Remove this entry when a patched python:3.14 slim base is published, and rescan.
+CVE-2025-47273

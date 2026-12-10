@@ -1,0 +1,6 @@
+# Rules this image intentionally accepts.
+# DL3066 (info): the USER is a numeric UID (10001). It is fixed so volume ownership is stable across
+# hosts, even though the host may not map the UID to a name.
+ignored:
+  - DL3066
+failure-threshold: warning

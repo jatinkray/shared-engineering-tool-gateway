@@ -75,8 +75,12 @@ def test_int_04_metrics_queryable_in_parqtel() -> None:
     pytest.fail("gateway_tool_invocations_total did not appear in parqtel within 30s")
 
 
-def _eventually(check, timeout: float = 30):
-    """Poll ``check`` until it returns a truthy value; exporters batch for up to 10s."""
+def _eventually(check, timeout: float = 45):
+    """Poll ``check`` until it returns a truthy value.
+
+    Exporters batch for up to 10s, and rate() needs two counter samples, so a counter first seen on
+    a fresh stack has a rate only after its second export.
+    """
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         result = check()
@@ -115,12 +119,20 @@ def test_int_05_log_joins_trace_in_parqtel() -> None:
     assert log, "the tool_invocation log line did not reach parqtel within 30s"
     trace_id = bytes(log["trace_id"]).hex()
     assert trace_id != "0" * 32
-    spans = httpx.get(
-        f"{PARQTEL}/v1/traces/search",
-        params={"trace_id": trace_id, "start": now - 300, "end": now + 60},
-        timeout=10,
-    ).json()["data"]["spans"]
-    assert "gateway.invoke" in {span["operation_name"] for span in spans}
+
+    def span_names():
+        spans = httpx.get(
+            f"{PARQTEL}/v1/traces/search",
+            params={"trace_id": trace_id, "start": now - 300, "end": now + 60},
+            timeout=10,
+        ).json()["data"]["spans"]
+        return {span["operation_name"] for span in spans}
+
+    # Logs and spans export in separate batches, so the span can land after the log.
+    def has_invoke_span() -> bool:
+        return "gateway.invoke" in span_names()
+
+    assert _eventually(has_invoke_span), "the log's trace has no gateway.invoke span within 30s"
 
 
 GRAFANA = os.getenv("GRAFANA_URL", "")
@@ -129,6 +141,7 @@ GRAFANA_AUTH = ("admin", os.getenv("GRAFANA_ADMIN_PASSWORD", "local-dev-grafana-
 
 # INT-06: every panel of the provisioned dashboard returns data through Grafana for the gateway.
 @pytest.mark.skipif(not GRAFANA, reason="set GRAFANA_URL to check the Grafana dashboard")
+@pytest.mark.skipif(not PARQTEL, reason="set PARQTEL_URL; panel data comes from parqtel")
 def test_int_06_every_dashboard_panel_returns_data() -> None:
     for tool in ("get_work_item", "get_repository_info", "search_documentation"):
         payload = {
@@ -138,17 +151,32 @@ def test_int_06_every_dashboard_panel_returns_data() -> None:
         }[tool]
         invoke(tool, payload)
     invoke("get_work_item", {"work_item_id": "WI-9999"})
+
+    # On a fresh stack, parqtel returns a rate only once a counter has three samples (~30-40s at
+    # the 10s export interval). Wait for that once, so every rate panel below is checked against data.
+    def rate_ready() -> bool:
+        body = httpx.get(
+            f"{PARQTEL}/api/v1/query",
+            params={"query": "sum(rate(gateway_tool_invocations_total[1m]))"},
+            timeout=10,
+        ).json()
+        return bool(body.get("data", {}).get("result"))
+
+    assert _eventually(rate_ready, timeout=90), "no invocation rate in parqtel within 90s"
     dashboard = httpx.get(
         f"{GRAFANA}/api/dashboards/uid/shared-tool-gateway", auth=GRAFANA_AUTH, timeout=10
     ).json()["dashboard"]
     # Panels that are empty by design when nothing has gone wrong.
     may_be_empty = {"Warnings and errors"}
-    now = int(time.time() * 1000)
 
     def rows(target: dict) -> int:
+        # Read the clock per attempt: a window fixed before polling ends before later exports land.
+        now = int(time.time() * 1000)
         raw = json.dumps(target)
         for key, value in {
             "$service": "shared-engineering-tool-gateway",
+            # Longest form first, so "$tool" does not consume the prefix of "${tool:regex}".
+            "${tool:regex}": ".*",
             "$tool": ".*",
             "$__rate_interval": "1m",
             "$__range": "3600s",

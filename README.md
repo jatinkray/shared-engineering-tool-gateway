@@ -80,6 +80,8 @@ Configuration is read from environment variables and is kept out of application 
 | `AUDIT_LOG_PATH` | `./var/invocations.jsonl` | Append-only invocation audit file. An empty value stops startup |
 | `OTEL_TRACES_EXPORTER` | `none` | `console` emits a span per invocation to stderr. Standard OpenTelemetry variable name |
 | `OTEL_METRICS_EXPORTER` | `none` | `console` emits invocation counters and duration histograms to stderr every 10 s |
+| `OTEL_LOGS_EXPORTER` | `none` | `otlp` or `console` also exports each log line as an OpenTelemetry log record, redacted like stderr and linked to the active trace |
+| `OTEL_SERVICE_NAME` | `shared-engineering-tool-gateway` | Service name on exported telemetry; set it to tell two gateways apart in one backend |
 | `TOOL_BACKEND` | `sample` | `sample` serves the packaged fixtures. `real` calls Gitea and Meilisearch; a missing URL stops startup |
 | `TOOL_HTTP_TIMEOUT` | `5` | Seconds per upstream request when `TOOL_BACKEND=real` |
 | `GITEA_URL`, `GITEA_ORG` | none, `engineering` | Gitea base URL and the organization holding repositories and the `work-items` repo |
@@ -256,7 +258,8 @@ The audit directory is mounted so invocation records persist outside the disposa
 | `gateway` | 8000 | This service, REST and MCP |
 | `gitea` | 3000 | Repositories, branches, and work items (issues in `engineering/work-items`, titled `WI-1234: ...`) |
 | `meilisearch` | 7700 | Documentation search, with typo tolerance |
-| `parqtel` | 8080 | OpenTelemetry ingestion and storage; web UI at `/ui`, PromQL at `/api/v1/query` |
+| `parqtel` | 8080 | OpenTelemetry ingestion and storage for traces, metrics, and logs; web UI at `/ui`, PromQL at `/api/v1/query` |
+| `grafana` | 3001 | The provisioned **Shared Tool Gateway** dashboard (home page, anonymous read-only); admin login `admin` |
 | `seed` | none | One-shot: loads the sample data into Gitea and Meilisearch, writes a read-only Gitea token |
 
 ```bash
@@ -276,6 +279,21 @@ Integration tests run against this stack and are skipped otherwise, so CI never 
 ```bash
 GATEWAY_URL=http://localhost:8000 PARQTEL_URL=http://localhost:8080 pytest -m integration
 ```
+
+### Grafana dashboard
+
+Open `http://localhost:3001`. Grafana reads all three signals from parqtel through two provisioned datasources:
+`parqtel-metrics` (Prometheus type, parqtel's PromQL API) for metrics, and `parqtel-api` (the Infinity plugin) for
+logs and spans, which parqtel serves as JSON. The dashboard lives in `compose/grafana/dashboards/` and has:
+
+- **Overview:** total invocations, error rate, upstream failures (502), and audit-unavailable refusals.
+- **Traffic and latency:** rate by tool and by outcome, errors by code, p95 and windowed mean latency per tool.
+- **Invocations:** recent, failed, and slowest `gateway.invoke` spans, each with the `trace_id` that also appears
+  on the audit line and the log lines of that invocation.
+- **Logs:** all gateway logs, and a warnings-and-errors view.
+
+The **Gateway** variable switches between the main gateway and the fault-injection gateway from the `faults`
+profile; the **Tool** variable filters by tool.
 
 The `faults` profile adds WireMock and a second gateway on `:8001` whose upstreams all fail: HTTP 500,
 503, and 429, a response slower than its 1 s timeout, a TCP reset, and a non-JSON body. Each must come back as a
@@ -322,8 +340,8 @@ required for local use; the workflow definition is ready for a GitHub repository
 - **Metrics:** `gateway_tool_invocations_total` (counter, labelled `tool_name`, `outcome`, and `error_code`) and
   `gateway_tool_duration_ms` (histogram, milliseconds). Names follow Prometheus conventions so any PromQL backend
   can query them. Exception text is never a label or attribute.
-- **Export:** the built-in exporters write to stderr, which keeps MCP stdio stdout clean. Other OpenTelemetry
-  exporters (OTLP and so on) can be configured with the standard SDK in the same place.
+- **Export:** the built-in exporters write to stderr, which keeps MCP stdio stdout clean. With
+  `OTEL_*_EXPORTER=otlp`, traces, metrics, and logs go to the endpoint in `OTEL_EXPORTER_OTLP_ENDPOINT`.
 - **Configuration:** environment-specific values are externalized; `.env.example` documents local defaults.
 - **Build:** `pyproject.toml` declares runtime and development dependencies and supports wheel/sdist builds.
 - **Extension:** implement `EngineeringTool`, define a strict Pydantic input model, register it, and add tests.

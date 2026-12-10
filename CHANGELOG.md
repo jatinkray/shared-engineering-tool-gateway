@@ -20,6 +20,14 @@ All notable changes to this project are documented here. The format follows
 - Opt-in integration tests against the compose stack (`pytest -m integration`).
 - A `faults` compose profile with WireMock stubs for upstream 5xx, 429, timeouts, connection resets, and
   non-JSON bodies, and integration tests asserting each becomes a 502 envelope.
+- `OTEL_LOGS_EXPORTER` exports log lines as OpenTelemetry log records, redacted like stderr and carrying the
+  trace id. `OTEL_SERVICE_NAME` overrides the exported service name.
+- Grafana in the compose stack, with a provisioned Shared Tool Gateway dashboard over metrics, traces, and logs
+  from parqtel.
+
+### Fixed
+- The httpx and httpcore loggers no longer log upstream request URLs at INFO. Those URLs carried submitted tool
+  input (for example `?q=WI-1001`), which the gateway otherwise never logs.
 
 ## [0.1.1]
 

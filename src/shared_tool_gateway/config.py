@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
 _BACKENDS = {"sample", "real"}
 
@@ -55,7 +56,7 @@ class Settings:
             tool_backend=tool_backend,
             tool_http_timeout=timeout,
             gitea_url=os.getenv("GITEA_URL", "").strip().rstrip("/"),
-            gitea_token=os.getenv("GITEA_TOKEN", "").strip(),
+            gitea_token=_secret("GITEA_TOKEN"),
             gitea_org=os.getenv("GITEA_ORG", "engineering").strip(),
             meili_url=os.getenv("MEILI_URL", "").strip().rstrip("/"),
             meili_key=os.getenv("MEILI_KEY", "").strip(),
@@ -74,3 +75,18 @@ class Settings:
             if missing:
                 raise ValueError(f"TOOL_BACKEND=real requires {', '.join(missing)}")
         return settings
+
+
+def _secret(name: str) -> str:
+    """Read ``NAME``, or else the file named by ``NAME_FILE`` (keeps tokens out of the env)."""
+    value = os.getenv(name, "").strip()
+    if value:
+        return value
+    path = os.getenv(f"{name}_FILE", "").strip()
+    if not path:
+        return ""
+    try:
+        return Path(path).read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        # Only the variable name: the path or the error text could describe the secret's location.
+        raise ValueError(f"{name}_FILE could not be read") from exc

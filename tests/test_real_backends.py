@@ -221,3 +221,24 @@ def test_real_11_secrets_hidden_from_repr() -> None:
     settings = Settings(gitea_token="tok-secret", meili_key="key-secret")
     assert "tok-secret" not in repr(settings)
     assert "key-secret" not in repr(settings)
+
+
+# REAL-12: the token can come from a file (compose secret); the env var wins when both are set.
+def test_real_12_token_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    token_file = tmp_path / "gitea_token"
+    token_file.write_text("from-file\n", encoding="utf-8")
+    monkeypatch.delenv("GITEA_TOKEN", raising=False)
+    monkeypatch.setenv("GITEA_TOKEN_FILE", str(token_file))
+    assert Settings.from_env().gitea_token == "from-file"
+    monkeypatch.setenv("GITEA_TOKEN", "from-env")
+    assert Settings.from_env().gitea_token == "from-env"
+
+
+def test_real_12b_unreadable_token_file_fails_at_startup(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("GITEA_TOKEN", raising=False)
+    monkeypatch.setenv("GITEA_TOKEN_FILE", str(tmp_path / "missing"))
+    with pytest.raises(ValueError, match="GITEA_TOKEN_FILE could not be read") as error:
+        Settings.from_env()
+    assert str(tmp_path) not in str(error.value)

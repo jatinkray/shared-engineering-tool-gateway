@@ -241,12 +241,6 @@ docker run --rm -p 8000:8000 \
 
 The audit directory is mounted so invocation records persist outside the disposable container.
 
-## CI
-
-`.github/workflows/ci.yml` runs on pushes and pull requests. It tests against Python 3.14, installs
-explicit dependencies, runs `pytest`, and builds the source distribution and wheel. No hosted CI setup is
-required for local use; the workflow definition is ready for a GitHub repository.
-
 ## Operability and lifecycle
 
 - **Health:** `GET /health` provides a lightweight process-level health check. It does not claim that every

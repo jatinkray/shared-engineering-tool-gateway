@@ -33,8 +33,9 @@ jobs:
     needs: verify-tag
     uses: ./.github/workflows/ci.yml
 
+  # Runs last: a failed image push leaves no published release, so a rerun can create it cleanly.
   github-release:
-    needs: ci
+    needs: container-image
     runs-on: ubuntu-latest
     permissions:
       contents: write

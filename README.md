@@ -46,7 +46,8 @@ in-memory fixture, a local file, or a real upstream adapter.
 ## Requirements
 
 - Python 3.14 or newer.
-- Internet access only for the initial dependency installation (no runtime external integrations).
+- Internet access only for the initial dependency installation. The default `sample` backend makes no network
+  calls at runtime; `TOOL_BACKEND=real` calls the configured Gitea and Meilisearch services.
 
 ## Run locally
 
@@ -79,6 +80,11 @@ Configuration is read from environment variables and is kept out of application 
 | `AUDIT_LOG_PATH` | `./var/invocations.jsonl` | Append-only invocation audit file. An empty value stops startup |
 | `OTEL_TRACES_EXPORTER` | `none` | `console` emits a span per invocation to stderr. Standard OpenTelemetry variable name |
 | `OTEL_METRICS_EXPORTER` | `none` | `console` emits invocation counters and duration histograms to stderr every 10 s |
+| `TOOL_BACKEND` | `sample` | `sample` serves the packaged fixtures. `real` calls Gitea and Meilisearch; a missing URL stops startup |
+| `TOOL_HTTP_TIMEOUT` | `5` | Seconds per upstream request when `TOOL_BACKEND=real` |
+| `GITEA_URL`, `GITEA_ORG` | none, `engineering` | Gitea base URL and the organization holding repositories and the `work-items` repo |
+| `GITEA_TOKEN` or `GITEA_TOKEN_FILE` | none | Gitea API token, or a file containing it (preferred: keeps it out of the process environment) |
+| `MEILI_URL`, `MEILI_KEY`, `MEILI_INDEX` | none, none, `documentation` | Meilisearch base URL, API key, and index |
 
 The process creates the audit log's parent directory when the first event is recorded. `HOST` and `PORT` are
 validated config only; the uvicorn command line owns the bind address and port.
@@ -240,6 +246,36 @@ docker run --rm -p 8000:8000 \
 ```
 
 The audit directory is mounted so invocation records persist outside the disposable container.
+
+## Local stack with real backends
+
+`compose.yaml` runs the gateway with `TOOL_BACKEND=real` against fictional, seeded services:
+
+| Service | Port | Role |
+|---|---|---|
+| `gateway` | 8000 | This service, REST and MCP |
+| `gitea` | 3000 | Repositories, branches, and work items (issues in `engineering/work-items`, titled `WI-1234: ...`) |
+| `meilisearch` | 7700 | Documentation search, with typo tolerance |
+| `parqtel` | 8080 | OpenTelemetry ingestion and storage; web UI at `/ui`, PromQL at `/api/v1/query` |
+| `seed` | none | One-shot: loads the sample data into Gitea and Meilisearch, writes a read-only Gitea token |
+
+```bash
+docker compose up -d --build
+curl -s localhost:8000/v1/invoke -H 'Content-Type: application/json' \
+  -d '{"tool_name":"search_documentation","input":{"query":"helth chcks"}}'
+curl -s -G localhost:8080/api/v1/query --data-urlencode 'query=sum by (outcome) (gateway_tool_invocations_total)'
+docker compose down -v   # removes containers and seeded data
+```
+
+The seed is idempotent, so `docker compose run --rm seed` is safe to rerun. Credentials are local-only defaults;
+override them by copying `compose.env.example` to `.env`. The gateway reads its Gitea token from a read-only
+shared volume, not from an environment variable.
+
+Integration tests run against this stack and are skipped otherwise, so CI never needs it:
+
+```bash
+GATEWAY_URL=http://localhost:8000 PARQTEL_URL=http://localhost:8080 pytest -m integration
+```
 
 ## CI
 

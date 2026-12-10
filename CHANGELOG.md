@@ -13,6 +13,12 @@ All notable changes to this project are documented here. The format follows
   `gateway_tool_duration_ms`, and the labels are `tool_name`, `outcome`, and `error_code`. Span attributes are
   unchanged.
 
+### Added
+- `TOOL_BACKEND=real` serves the same three tools from Gitea (work items, repositories) and Meilisearch
+  (documentation search), with the same names and input schemas as the sample backend.
+- `compose.yaml` runs the gateway on seeded Gitea and Meilisearch, with telemetry ingested by parqtel.
+- Opt-in integration tests against the compose stack (`pytest -m integration`).
+
 ## [0.1.1]
 
 ### Added

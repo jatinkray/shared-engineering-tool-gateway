@@ -52,7 +52,10 @@ shared_tool_gateway = ["data/*.json"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
-markers = ["slow: builds and installs the wheel; run in the packaging job"]
+markers = [
+  "slow: builds and installs the wheel; run in the packaging job",
+  "integration: needs the docker compose stack; skipped unless GATEWAY_URL is set",
+]
 
 [tool.ruff]
 line-length = 100

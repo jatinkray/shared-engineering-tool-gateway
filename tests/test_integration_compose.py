@@ -153,14 +153,19 @@ def test_int_06_every_dashboard_panel_returns_data() -> None:
     invoke("get_work_item", {"work_item_id": "WI-9999"})
 
     # On a fresh stack, parqtel returns a rate only once a counter has three samples (~30-40s at
-    # the 10s export interval). Wait for that once, so every rate panel below is checked against data.
+    # the 10s export interval). Wait for that once, on the same service and grouping the rate panels
+    # use: other services (the faults gateway) or other tools can be ready while this one is not.
     def rate_ready() -> bool:
         body = httpx.get(
             f"{PARQTEL}/api/v1/query",
-            params={"query": "sum(rate(gateway_tool_invocations_total[1m]))"},
+            params={
+                "query": "sum by (tool_name) (rate(gateway_tool_invocations_total"
+                '{service.name="shared-engineering-tool-gateway"}[1m]))'
+            },
             timeout=10,
         ).json()
-        return bool(body.get("data", {}).get("result"))
+        tools = {r["metric"].get("tool_name") for r in body.get("data", {}).get("result", [])}
+        return {"get_work_item", "get_repository_info", "search_documentation"} <= tools
 
     assert _eventually(rate_ready, timeout=90), "no invocation rate in parqtel within 90s"
     dashboard = httpx.get(

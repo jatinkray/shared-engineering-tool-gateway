@@ -274,8 +274,9 @@ required for local use; the workflow definition is ready for a GitHub repository
 - **Tracing:** `GatewayService.invoke` runs inside a `gateway.invoke` span with `gateway.tool.name`,
   `gateway.outcome`, and `gateway.error.code` attributes. The audit line carries the same `trace_id`, so logs and
   traces join on one key. Telemetry is off by default, and the audit `trace_id` is `null` then.
-- **Metrics:** `gateway.tool.invocations` (counter, by tool, outcome, and error code) and
-  `gateway.tool.duration` (histogram, milliseconds). Exception text is never a label or attribute.
+- **Metrics:** `gateway_tool_invocations_total` (counter, labelled `tool_name`, `outcome`, and `error_code`) and
+  `gateway_tool_duration_ms` (histogram, milliseconds). Names follow Prometheus conventions so any PromQL backend
+  can query them. Exception text is never a label or attribute.
 - **Export:** the built-in exporters write to stderr, which keeps MCP stdio stdout clean. Other OpenTelemetry
   exporters (OTLP and so on) can be configured with the standard SDK in the same place.
 - **Configuration:** environment-specific values are externalized; `.env.example` documents local defaults.

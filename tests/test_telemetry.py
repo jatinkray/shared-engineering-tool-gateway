@@ -102,14 +102,14 @@ def test_otel_04_metrics_count_outcomes(tmp_path, telemetry) -> None:
         await service.invoke("get_work_item", {"work_item_id": "WI-9999"})
 
     anyio.run(run)
-    counts = _counter_points(reader, "gateway.tool.invocations")
-    assert counts[(("gateway.outcome", "success"), ("gateway.tool.name", "get_work_item"))] == 2
+    counts = _counter_points(reader, "gateway_tool_invocations_total")
+    assert counts[(("outcome", "success"), ("tool_name", "get_work_item"))] == 2
     assert (
         counts[
             (
-                ("gateway.error.code", "RESOURCE_NOT_FOUND"),
-                ("gateway.outcome", "failure"),
-                ("gateway.tool.name", "get_work_item"),
+                ("error_code", "RESOURCE_NOT_FOUND"),
+                ("outcome", "failure"),
+                ("tool_name", "get_work_item"),
             )
         ]
         == 1
@@ -126,13 +126,13 @@ def test_otel_05_audit_failure_counted_as_failure(tmp_path, telemetry) -> None:
     )
     outcome = anyio.run(lambda: service.invoke("get_work_item", {"work_item_id": "WI-1001"}))
     assert outcome.code == "AUDIT_UNAVAILABLE"
-    counts = _counter_points(reader, "gateway.tool.invocations")
+    counts = _counter_points(reader, "gateway_tool_invocations_total")
     assert (
         counts[
             (
-                ("gateway.error.code", "AUDIT_UNAVAILABLE"),
-                ("gateway.outcome", "failure"),
-                ("gateway.tool.name", "get_work_item"),
+                ("error_code", "AUDIT_UNAVAILABLE"),
+                ("outcome", "failure"),
+                ("tool_name", "get_work_item"),
             )
         ]
         == 1

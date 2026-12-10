@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Breaking:** metrics are renamed to Prometheus form so PromQL backends can query them.
+  `gateway.tool.invocations` is now `gateway_tool_invocations_total`, `gateway.tool.duration` is now
+  `gateway_tool_duration_ms`, and the labels are `tool_name`, `outcome`, and `error_code`. Span attributes are
+  unchanged.
+
 ## [0.1.1]
 
 ### Added

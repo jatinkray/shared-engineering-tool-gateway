@@ -111,13 +111,15 @@ class InvocationTelemetry:
     ) -> None:
         self._tracer = tracer or trace.get_tracer(INSTRUMENTATION)
         meter = meter or metrics.get_meter(INSTRUMENTATION)
+        # Metric and label names use Prometheus form (no dots) so PromQL backends can query them.
+        # Span attributes keep OpenTelemetry dotted names; traces are not queried with PromQL.
         self._invocations = meter.create_counter(
-            "gateway.tool.invocations",
+            "gateway_tool_invocations_total",
             unit="1",
             description="Tool invocations by tool and outcome.",
         )
         self._duration = meter.create_histogram(
-            "gateway.tool.duration",
+            "gateway_tool_duration_ms",
             unit="ms",
             description="Tool invocation duration in milliseconds.",
         )
@@ -130,9 +132,9 @@ class InvocationTelemetry:
     def record(
         self, tool_name: str, outcome: str, error_code: str | None, duration_ms: float
     ) -> None:
-        attributes = {"gateway.tool.name": tool_name, "gateway.outcome": outcome}
+        attributes = {"tool_name": tool_name, "outcome": outcome}
         if error_code:
-            attributes["gateway.error.code"] = error_code
+            attributes["error_code"] = error_code
         self._invocations.add(1, attributes)
         self._duration.record(duration_ms, attributes)
 

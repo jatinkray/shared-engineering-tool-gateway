@@ -1,63 +1,93 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" font-family="Helvetica, Arial, sans-serif" font-size="14">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <title>System context</title>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"/>
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#374151"/>
     </marker>
   </defs>
-  <g color="var(--fg, #1f2937)" stroke="currentColor" fill="none">
-    <text x="20" y="28" fill="currentColor" stroke="none" font-size="18" font-weight="bold">System context</text>
-
-    <!-- Consumers -->
-    <rect x="20" y="60" width="200" height="300" rx="8" stroke="var(--border, #9ca3af)" fill="var(--surface, #f9fafb)"/>
-    <text x="120" y="88" text-anchor="middle" fill="currentColor" stroke="none" font-weight="bold">Consumers</text>
-    <rect x="40" y="110" width="160" height="50" rx="6" stroke="currentColor"/>
-    <text x="120" y="140" text-anchor="middle" fill="currentColor" stroke="none">IDE / coding agent</text>
-    <rect x="40" y="180" width="160" height="50" rx="6" stroke="currentColor"/>
-    <text x="120" y="210" text-anchor="middle" fill="currentColor" stroke="none">Background agent</text>
-    <rect x="40" y="250" width="160" height="50" rx="6" stroke="currentColor"/>
-    <text x="120" y="280" text-anchor="middle" fill="currentColor" stroke="none">Developer tooling</text>
-
-    <!-- Transports -->
-    <rect x="290" y="60" width="200" height="130" rx="8" stroke="var(--accent, #2563eb)" stroke-width="2"/>
-    <text x="390" y="88" text-anchor="middle" fill="currentColor" stroke="none" font-weight="bold">MCP adapter</text>
-    <text x="390" y="112" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">stdio: shared-tool-gateway-mcp</text>
-    <text x="390" y="132" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">HTTP: POST /mcp (stateless)</text>
-    <text x="390" y="162" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">tools/list, tools/call</text>
-
-    <rect x="290" y="230" width="200" height="130" rx="8" stroke="var(--accent, #2563eb)" stroke-width="2"/>
-    <text x="390" y="258" text-anchor="middle" fill="currentColor" stroke="none" font-weight="bold">REST API</text>
-    <text x="390" y="282" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">GET /v1/tools</text>
-    <text x="390" y="302" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">POST /v1/invoke</text>
-    <text x="390" y="332" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">GET /health</text>
-
-    <!-- Gateway core -->
-    <rect x="560" y="60" width="380" height="300" rx="8" stroke="var(--success, #16a34a)" stroke-width="2"/>
-    <text x="750" y="88" text-anchor="middle" fill="currentColor" stroke="none" font-weight="bold">Gateway core</text>
-    <rect x="585" y="110" width="330" height="60" rx="6" stroke="currentColor"/>
-    <text x="750" y="136" text-anchor="middle" fill="currentColor" stroke="none">GatewayService</text>
-    <text x="750" y="156" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">validate, execute, audit, map errors</text>
-    <rect x="585" y="200" width="155" height="50" rx="6" stroke="currentColor"/>
-    <text x="662" y="230" text-anchor="middle" fill="currentColor" stroke="none" font-size="13">ToolRegistry</text>
-    <rect x="760" y="200" width="155" height="50" rx="6" stroke="currentColor"/>
-    <text x="837" y="230" text-anchor="middle" fill="currentColor" stroke="none" font-size="13">JSONL audit sink</text>
-    <rect x="585" y="280" width="330" height="60" rx="6" stroke="currentColor"/>
-    <text x="750" y="306" text-anchor="middle" fill="currentColor" stroke="none">Tools (3 read-only)</text>
-    <text x="750" y="326" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">work item, repository, documentation</text>
-
-    <!-- Data -->
-    <rect x="560" y="400" width="380" height="90" rx="8" stroke="var(--border, #9ca3af)" fill="var(--surface, #f9fafb)"/>
-    <text x="750" y="428" text-anchor="middle" fill="currentColor" stroke="none" font-weight="bold">Storage</text>
-    <text x="750" y="452" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">sample_data.json (fictional fixtures, packaged)</text>
-    <text x="750" y="472" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">var/invocations.jsonl (append-only audit)</text>
-
-    <!-- Arrows -->
-    <path d="M 220 135 L 288 125" marker-end="url(#arrow)"/>
-    <path d="M 220 205 L 288 290" marker-end="url(#arrow)"/>
-    <path d="M 220 275 L 288 290" marker-end="url(#arrow)"/>
-    <path d="M 490 125 L 583 140" marker-end="url(#arrow)"/>
-    <path d="M 490 295 L 583 150" marker-end="url(#arrow)"/>
-    <path d="M 750 360 L 750 398" marker-end="url(#arrow)"/>
-    <path d="M 650 170 L 650 198" marker-end="url(#arrow)"/>
-    <path d="M 745 170 L 790 198" marker-end="url(#arrow)"/>
+  <!-- Solid white canvas: renders the same in light and dark GitHub themes. -->
+  <rect width="960" height="560" fill="#ffffff"/>
+  <g fill="#1f2937">
+    <text x="20" y="32" font-size="20" font-weight="bold">System context</text>
+    <text x="20" y="52" font-size="12" fill="#6b7280">Every consumer reaches one GatewayService, whichever transport it uses.</text>
   </g>
+
+  <!-- Consumers -->
+  <rect x="20" y="72" width="200" height="300" rx="8" fill="#f3f4f6" stroke="#9ca3af"/>
+  <text x="120" y="100" text-anchor="middle" font-weight="bold" fill="#1f2937">Consumers</text>
+  <g fill="#ffffff" stroke="#6b7280">
+    <rect x="40" y="122" width="160" height="50" rx="6"/>
+    <rect x="40" y="192" width="160" height="50" rx="6"/>
+    <rect x="40" y="262" width="160" height="50" rx="6"/>
+  </g>
+  <g text-anchor="middle" fill="#1f2937">
+    <text x="120" y="152">IDE / coding agent</text>
+    <text x="120" y="222">Background agent</text>
+    <text x="120" y="292">Developer tooling</text>
+  </g>
+
+  <!-- Transports -->
+  <rect x="290" y="72" width="200" height="130" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <g text-anchor="middle" fill="#1f2937">
+    <text x="390" y="100" font-weight="bold" fill="#1d4ed8">MCP adapter</text>
+    <text x="390" y="124" font-size="12">stdio: shared-tool-gateway-mcp</text>
+    <text x="390" y="144" font-size="12">HTTP: POST /mcp (stateless)</text>
+    <text x="390" y="174" font-size="12">tools/list, tools/call</text>
+  </g>
+  <rect x="290" y="242" width="200" height="130" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <g text-anchor="middle" fill="#1f2937">
+    <text x="390" y="270" font-weight="bold" fill="#1d4ed8">REST API</text>
+    <text x="390" y="294" font-size="12">GET /v1/tools, /v1/tools/{name}</text>
+    <text x="390" y="314" font-size="12">POST /v1/invoke</text>
+    <text x="390" y="344" font-size="12">GET /health · X-Request-ID</text>
+  </g>
+
+  <!-- Gateway core -->
+  <rect x="560" y="72" width="380" height="300" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="750" y="100" text-anchor="middle" font-weight="bold" fill="#15803d">Gateway core</text>
+  <g fill="#ffffff" stroke="#6b7280">
+    <rect x="585" y="122" width="330" height="60" rx="6"/>
+    <rect x="585" y="212" width="155" height="50" rx="6"/>
+    <rect x="760" y="212" width="155" height="50" rx="6"/>
+    <rect x="585" y="292" width="330" height="60" rx="6"/>
+  </g>
+  <g text-anchor="middle" fill="#1f2937">
+    <text x="750" y="148">GatewayService</text>
+    <text x="750" y="168" font-size="12">validate, execute, audit, map errors</text>
+    <text x="662" y="242" font-size="13">ToolRegistry</text>
+    <text x="837" y="242" font-size="13">JSONL audit sink</text>
+    <text x="750" y="318">Tools (3 read-only)</text>
+    <text x="750" y="338" font-size="12">work item, repository, documentation</text>
+  </g>
+
+  <!-- Storage -->
+  <rect x="560" y="412" width="380" height="90" rx="8" fill="#f3f4f6" stroke="#9ca3af"/>
+  <g text-anchor="middle" fill="#1f2937">
+    <text x="750" y="440" font-weight="bold">Storage</text>
+    <text x="750" y="464" font-size="12">sample_data.json (fictional fixtures, packaged)</text>
+    <text x="750" y="484" font-size="12">var/invocations.jsonl (append-only audit, with trace_id)</text>
+  </g>
+
+  <!-- Observability -->
+  <rect x="20" y="412" width="470" height="90" rx="8" fill="#faf5ff" stroke="#7c3aed" stroke-width="2"/>
+  <g fill="#1f2937">
+    <text x="40" y="440" font-weight="bold" fill="#6d28d9">Observability</text>
+    <text x="40" y="464" font-size="12">JSON log lines on stderr (request_id, invocation_id, tool_name)</text>
+    <text x="40" y="484" font-size="12">OpenTelemetry spans and metrics: off, console, or OTLP</text>
+  </g>
+
+  <!-- Arrows -->
+  <g stroke="#374151" stroke-width="1.5" fill="none" marker-end="url(#arrow)">
+    <path d="M 220 147 L 288 137"/>
+    <path d="M 220 217 L 288 302"/>
+    <path d="M 220 287 L 288 302"/>
+    <path d="M 490 137 L 583 152"/>
+    <path d="M 490 307 L 583 162"/>
+    <path d="M 650 182 L 650 210"/>
+    <path d="M 837 182 L 837 210"/>
+    <path d="M 662 262 L 662 290"/>
+    <path d="M 750 372 L 750 410"/>
+    <path d="M 585 352 L 492 440" stroke-dasharray="5 4"/>
+  </g>
+  <text x="596" y="402" font-size="11" fill="#6b7280">logs, spans, metrics</text>
 </svg>

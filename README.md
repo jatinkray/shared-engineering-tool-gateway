@@ -277,6 +277,15 @@ Integration tests run against this stack and are skipped otherwise, so CI never 
 GATEWAY_URL=http://localhost:8000 PARQTEL_URL=http://localhost:8080 pytest -m integration
 ```
 
+The `faults` profile adds WireMock and a second gateway on `:8001` whose upstreams all fail: HTTP 500,
+503, and 429, a response slower than its 1 s timeout, a TCP reset, and a non-JSON body. Each must come back as a
+502 `TOOL_EXECUTION_FAILED` envelope without the upstream body. The stubs are in `compose/wiremock/mappings/`.
+
+```bash
+docker compose --profile faults up -d --build
+FAULTS_GATEWAY_URL=http://localhost:8001 pytest -m integration tests/test_integration_faults.py
+```
+
 ## CI
 
 `.github/workflows/ci.yml` runs on pushes and pull requests. It tests against Python 3.14, installs

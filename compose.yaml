@@ -35,6 +35,37 @@ services:
       parqtel: { condition: service_healthy }
     restart: unless-stopped
 
+  # Fault injection, opt-in: `docker compose --profile faults up -d --build`.
+  # A second gateway on :8001 whose upstreams are all WireMock stubs (compose/wiremock/mappings),
+  # returning 5xx, 429, slow responses, connection resets, and non-JSON bodies.
+  gateway-faults:
+    profiles: [faults]
+    build: .
+    ports: ["8001:8000"]
+    environment:
+      TOOL_BACKEND: real
+      GITEA_URL: http://wiremock:8080
+      GITEA_TOKEN: unused-by-wiremock
+      GITEA_ORG: engineering
+      MEILI_URL: http://wiremock:8080
+      # Shorter than the 3s stubbed delay, so the slow stub exercises the timeout path.
+      TOOL_HTTP_TIMEOUT: "1"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes: [gateway-faults-audit:/app/var]
+    depends_on:
+      wiremock: { condition: service_healthy }
+
+  wiremock:
+    profiles: [faults]
+    image: wiremock/wiremock:3.9.1
+    ports: ["8089:8080"]
+    volumes: ["./compose/wiremock:/home/wiremock:ro"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/__admin/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
   gitea:
     image: gitea/gitea:1.22
     environment:
@@ -115,6 +146,7 @@ services:
 
 volumes:
   gateway-audit:
+  gateway-faults-audit:
   gitea-data:
   meili-data:
   parqtel-data:

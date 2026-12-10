@@ -18,6 +18,8 @@ All notable changes to this project are documented here. The format follows
   (documentation search), with the same names and input schemas as the sample backend.
 - `compose.yaml` runs the gateway on seeded Gitea and Meilisearch, with telemetry ingested by parqtel.
 - Opt-in integration tests against the compose stack (`pytest -m integration`).
+- A `faults` compose profile with WireMock stubs for upstream 5xx, 429, timeouts, connection resets, and
+  non-JSON bodies, and integration tests asserting each becomes a 502 envelope.
 
 ## [0.1.1]
 

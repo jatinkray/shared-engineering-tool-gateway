@@ -8,7 +8,7 @@ include Makefile
 include .github/workflows/*.yml
 include compose.yaml
 include compose.env.example
-recursive-include compose *.py
+recursive-include compose *.py *.json
 recursive-include docs *.md
 recursive-include docs/diagrams *.svg
 recursive-include src/shared_tool_gateway/data *.json

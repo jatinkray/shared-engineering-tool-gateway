@@ -21,6 +21,8 @@ import httpx
 import pytest
 
 GATEWAY = os.getenv("GATEWAY_URL", "")
+MEILI = os.getenv("MEILI_URL", "http://localhost:7700")
+MEILI_AUTH = {"Authorization": f"Bearer {os.getenv('MEILI_KEY', 'local-dev-meili-key')}"}
 PRESEED = json.loads(
     (Path(__file__).resolve().parents[1] / "compose/seed/documentation.json").read_text(
         encoding="utf-8"
@@ -53,11 +55,18 @@ def ids(query: str, limit: int | None = None) -> list[str]:
 
 # E2E-DOC-01: the index holds exactly the preseed corpus, so a rerun of the seed converges.
 def test_e2e_doc_01_index_matches_preseed() -> None:
-    # Every document is reachable by its own title, and no title returns an unknown id.
-    for doc_id, doc in DOCS.items():
-        found = ids(doc["title"], limit=10)
-        assert doc_id in found, f"{doc_id} not found by its title {doc['title']!r}"
-        assert set(found) <= set(DOCS), f"ids outside the preseed: {set(found) - set(DOCS)}"
+    # Read the index directly: a stale document that no query happens to return still fails here.
+    response = httpx.get(
+        f"{MEILI}/indexes/documentation/documents",
+        params={"limit": 1000, "fields": "id"},
+        headers=MEILI_AUTH,
+        timeout=15,
+    )
+    assert response.status_code == 200, response.text
+    assert {doc["id"] for doc in response.json()["results"]} == set(DOCS)
+    # The seed's staging index is removed after the swap.
+    staging = httpx.get(f"{MEILI}/indexes/documentation_next", headers=MEILI_AUTH, timeout=15)
+    assert staging.status_code == 404
 
 
 # E2E-DOC-02: a topic query ranks the document about that topic first.

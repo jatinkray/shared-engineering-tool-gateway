@@ -1,0 +1,1470 @@
+{
+  "uid": "shared-tool-gateway",
+  "title": "Shared Tool Gateway",
+  "description": "Invocation traffic, errors, and latency from metrics; individual invocations from traces; and gateway logs. All three signals come from parqtel.",
+  "tags": [
+    "shared-tool-gateway",
+    "parqtel"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "label": "Gateway",
+        "type": "custom",
+        "query": "shared-engineering-tool-gateway,shared-engineering-tool-gateway-faults",
+        "options": [
+          {
+            "text": "shared-engineering-tool-gateway",
+            "value": "shared-engineering-tool-gateway",
+            "selected": true
+          },
+          {
+            "text": "shared-engineering-tool-gateway-faults",
+            "value": "shared-engineering-tool-gateway-faults",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": "shared-engineering-tool-gateway",
+          "value": "shared-engineering-tool-gateway"
+        },
+        "multi": false,
+        "includeAll": false,
+        "description": "The main gateway, or the fault-injection gateway from the faults profile."
+      },
+      {
+        "name": "tool",
+        "label": "Tool",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "parqtel-metrics"
+        },
+        "query": {
+          "query": "label_values(gateway_tool_invocations_total{service.name=\"$service\"}, tool_name)",
+          "refId": "tool"
+        },
+        "definition": "label_values(gateway_tool_invocations_total{service.name=\"$service\"}, tool_name)",
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 2,
+        "sort": 1
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "parqtel console",
+      "url": "http://localhost:8080/ui",
+      "type": "link",
+      "targetBlank": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Overview",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Invocations (total)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "parqtel-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "parqtel-metrics"
+          },
+          "expr": "sum(max_over_time(gateway_tool_invocations_total{service.name=\"$service\",tool_name=~\"^(?:$tool)$\"}[$__range]))",
+          "range": false,
+          "instant": true,
+          "legendFormat": "__auto"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "area"
+      },
+      "description": "Invocations since the gateway started, as of the end of the range (cumulative counter). Trends are in the panels below."
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Error rate (total)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "parqtel-metrics"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "parqtel-metrics"
+          },
+          "expr": "100 * (sum(max_over_time(gateway_tool_invocations_total{service.name=\"$service\",tool_name=~\"^(?:$tool)$\",outcome=\"failure\"}[$__range])) or vector(0)) / sum(max_over_time(gateway_tool_invocations_total{service.name=\"$service\",tool_name=~\"^(?:$tool)$\"}[$__range]))",
+          "range": false,
+          "instant": true,
+          "legendFormat": "__auto"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 5
+              },
+              {
+                "color": "red",
+                "value": 20
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "area"
+      },
+      "description": "Share of invocations that failed, since the gateway started. Includes caller errors such as RESOURCE_NOT_FOUND."
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Upstream failures",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "parqtel-metrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "parqtel-metrics"
+          },
+          "expr": "sum(max_over_time(gateway_tool_invocations_total{service.name=\"$service\",tool_name=~\"^(?:$tool)$\",error_code=\"TOOL_EXECUTION_FAILED\"}[$__range])) or vector(0)",
+          "range": false,
+          "instant": true,
+          "legendFormat": "__auto"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "area"
+      },
+      "description": "502s since the gateway started: the backend errored, timed out, or returned an unreadable body. Caller errors are excluded."
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Audit unavailable",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "parqtel-metrics"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "parqtel-metrics"
+          },
+          "expr": "sum(max_over_time(gateway_tool_invocations_total{service.name=\"$service\",tool_name=~\"^(?:$tool)$\",error_code=\"AUDIT_UNAVAILABLE\"}[$__range])) or vector(0)",
+          "range": false,
+          "instant": true,
+          "legendFormat": "__auto"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "area"
+      },
+      "description": "Invocations refused since the gateway started because the audit line could not be written (fail closed). Any value needs attention."
+    },
+    {
+      "id": 6,
+      "type": "row",
+      "title": "Traffic and latency (metrics)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Invocation rate by tool",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "parqtel-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "parqtel-metrics"
+          },
+          "expr": "sum by (tool_name) (rate(gateway_tool_invocations_total{service.name=\"$service\",tool_name=~\"^(?:$tool)$\"}[$__rate_interval]))",
+          "range": true,
+          "instant": false,
+          "legendFormat": "{{tool_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Invocation rate by outcome",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "parqtel-metrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "parqtel-metrics"
+          },
+          "expr": "sum by (outcome) (rate(gateway_tool_invocations_total{service.name=\"$service\",tool_name=~\"^(?:$tool)$\"}[$__rate_interval]))",
+          "range": true,
+          "instant": false,
+          "legendFormat": "{{outcome}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "failure"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "success"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {}
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Errors by code",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "parqtel-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "parqtel-metrics"
+          },
+          "expr": "sum by (error_code) (rate(gateway_tool_invocations_total{service.name=\"$service\",tool_name=~\"^(?:$tool)$\",outcome=\"failure\"}[$__rate_interval]))",
+          "range": true,
+          "instant": false,
+          "legendFormat": "{{error_code}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 80
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "p95 latency by tool (since start)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "parqtel-metrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "parqtel-metrics"
+          },
+          "expr": "histogram_quantile(0.95, gateway_tool_duration_ms{service.name=\"$service\",tool_name=~\"^(?:$tool)$\",outcome=\"success\"})",
+          "range": true,
+          "instant": false,
+          "legendFormat": "{{tool_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "95th percentile of successful calls, from the cumulative histogram since the gateway started. parqtel 0.5 cannot window a native histogram, so this line moves slowly."
+    },
+    {
+      "id": 11,
+      "type": "bargauge",
+      "title": "Mean latency by tool (windowed)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "parqtel-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "parqtel-metrics"
+          },
+          "expr": "sum by (tool_name) (delta(histogram_sum(gateway_tool_duration_ms{service.name=\"$service\",tool_name=~\"^(?:$tool)$\"})[$__range:30s])) / sum by (tool_name) (delta(histogram_count(gateway_tool_duration_ms{service.name=\"$service\",tool_name=~\"^(?:$tool)$\"})[$__range:30s]))",
+          "range": false,
+          "instant": true,
+          "legendFormat": "{{tool_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Mean duration over the selected range, from the histogram's sum and count. Empty for a tool with no calls in range."
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Calls per tool and outcome",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "parqtel-metrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "parqtel-metrics"
+          },
+          "expr": "sum by (tool_name, outcome, error_code) (max_over_time(gateway_tool_invocations_total{service.name=\"$service\",tool_name=~\"^(?:$tool)$\"}[$__range]))",
+          "range": false,
+          "instant": true,
+          "legendFormat": "__auto"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "calls"
+            }
+          }
+        }
+      ],
+      "description": "Cumulative calls since the gateway started."
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Invocations (traces)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "Recent invocations",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "parqtel-api"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 14,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "parqtel-api"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://parqtel:8080/v1/traces/search",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "q",
+                "value": "service.name=\"$service\" name=\"gateway.invoke\""
+              },
+              {
+                "key": "limit",
+                "value": "200"
+              },
+              {
+                "key": "start",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "end",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "data.spans",
+          "columns": [
+            {
+              "selector": "start_timestamp_ns",
+              "text": "start_ns",
+              "type": "number"
+            },
+            {
+              "selector": "end_timestamp_ns",
+              "text": "end_ns",
+              "type": "number"
+            },
+            {
+              "selector": "trace_id",
+              "text": "trace_id",
+              "type": "string"
+            },
+            {
+              "selector": "attributes",
+              "text": "attributes",
+              "type": "string"
+            }
+          ],
+          "computed_columns": [
+            {
+              "selector": "start_ns / 1000000",
+              "text": "time",
+              "type": "timestamp_epoch"
+            },
+            {
+              "selector": "(end_ns - start_ns) / 1000000",
+              "text": "duration_ms",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "duration_ms"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      },
+      "description": "One row per gateway.invoke span. The trace_id matches the audit line and the logs below.",
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "attributes",
+            "format": "json",
+            "replace": false
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "time",
+                "destinationType": "time"
+              }
+            ],
+            "fields": {}
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "attributes": true,
+              "start_ns": true,
+              "end_ns": true,
+              "service.name": true,
+              "service.instance.id": true,
+              "telemetry.sdk.language": true,
+              "telemetry.sdk.name": true,
+              "telemetry.sdk.version": true
+            },
+            "indexByName": {
+              "time": 0,
+              "gateway.tool.name": 1,
+              "gateway.outcome": 2,
+              "gateway.error.code": 3,
+              "duration_ms": 4,
+              "trace_id": 5
+            },
+            "renameByName": {
+              "gateway.tool.name": "tool",
+              "gateway.outcome": "outcome",
+              "gateway.error.code": "error_code"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "table",
+      "title": "Failed invocations",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "parqtel-api"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 29,
+        "w": 10,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "parqtel-api"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://parqtel:8080/v1/traces/search",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "q",
+                "value": "service.name=\"$service\" name=\"gateway.invoke\" gateway.outcome=\"failure\""
+              },
+              {
+                "key": "limit",
+                "value": "200"
+              },
+              {
+                "key": "start",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "end",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "data.spans",
+          "columns": [
+            {
+              "selector": "start_timestamp_ns",
+              "text": "start_ns",
+              "type": "number"
+            },
+            {
+              "selector": "end_timestamp_ns",
+              "text": "end_ns",
+              "type": "number"
+            },
+            {
+              "selector": "trace_id",
+              "text": "trace_id",
+              "type": "string"
+            },
+            {
+              "selector": "attributes",
+              "text": "attributes",
+              "type": "string"
+            }
+          ],
+          "computed_columns": [
+            {
+              "selector": "start_ns / 1000000",
+              "text": "time",
+              "type": "timestamp_epoch"
+            },
+            {
+              "selector": "(end_ns - start_ns) / 1000000",
+              "text": "duration_ms",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "duration_ms"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "attributes",
+            "format": "json",
+            "replace": false
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "time",
+                "destinationType": "time"
+              }
+            ],
+            "fields": {}
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "attributes": true,
+              "start_ns": true,
+              "end_ns": true,
+              "service.name": true,
+              "service.instance.id": true,
+              "telemetry.sdk.language": true,
+              "telemetry.sdk.name": true,
+              "telemetry.sdk.version": true
+            },
+            "indexByName": {
+              "time": 0,
+              "gateway.tool.name": 1,
+              "gateway.outcome": 2,
+              "gateway.error.code": 3,
+              "duration_ms": 4,
+              "trace_id": 5
+            },
+            "renameByName": {
+              "gateway.tool.name": "tool",
+              "gateway.outcome": "outcome",
+              "gateway.error.code": "error_code"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "barchart",
+      "title": "Slowest invocations",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "parqtel-api"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "parqtel-api"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://parqtel:8080/v1/traces/search",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "q",
+                "value": "service.name=\"$service\" name=\"gateway.invoke\""
+              },
+              {
+                "key": "limit",
+                "value": "500"
+              },
+              {
+                "key": "start",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "end",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "data.spans",
+          "columns": [
+            {
+              "selector": "start_timestamp_ns",
+              "text": "start_ns",
+              "type": "number"
+            },
+            {
+              "selector": "end_timestamp_ns",
+              "text": "end_ns",
+              "type": "number"
+            },
+            {
+              "selector": "trace_id",
+              "text": "trace_id",
+              "type": "string"
+            },
+            {
+              "selector": "attributes",
+              "text": "attributes",
+              "type": "string"
+            }
+          ],
+          "computed_columns": [
+            {
+              "selector": "start_ns / 1000000",
+              "text": "time",
+              "type": "timestamp_epoch"
+            },
+            {
+              "selector": "(end_ns - start_ns) / 1000000",
+              "text": "duration_ms",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "trace_id",
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "description": "The 15 longest gateway.invoke spans in range, by trace id.",
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "attributes",
+            "format": "json",
+            "replace": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "attributes": true,
+              "start_ns": true,
+              "end_ns": true,
+              "service.name": true,
+              "service.instance.id": true,
+              "telemetry.sdk.language": true,
+              "telemetry.sdk.name": true,
+              "telemetry.sdk.version": true,
+              "time": true
+            },
+            "indexByName": {
+              "time": 0,
+              "gateway.tool.name": 1,
+              "gateway.outcome": 2,
+              "gateway.error.code": 3,
+              "duration_ms": 4,
+              "trace_id": 5
+            },
+            "renameByName": {
+              "gateway.tool.name": "tool",
+              "gateway.outcome": "outcome",
+              "gateway.error.code": "error_code"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "duration_ms",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 15
+          }
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "row",
+      "title": "Logs",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 18,
+      "type": "table",
+      "title": "Gateway logs",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "parqtel-api"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "parqtel-api"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://parqtel:8080/api/v1/logs",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "query",
+                "value": "{service.name=\"$service\"}"
+              },
+              {
+                "key": "limit",
+                "value": "200"
+              },
+              {
+                "key": "start",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "end",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "data.logs",
+          "columns": [
+            {
+              "selector": "timestamp_ns",
+              "text": "ts_ns",
+              "type": "number"
+            },
+            {
+              "selector": "severity_text",
+              "text": "level",
+              "type": "string"
+            },
+            {
+              "selector": "body",
+              "text": "event",
+              "type": "string"
+            },
+            {
+              "selector": "attributes.tool_name",
+              "text": "tool",
+              "type": "string"
+            },
+            {
+              "selector": "attributes.outcome",
+              "text": "outcome",
+              "type": "string"
+            },
+            {
+              "selector": "attributes.error_code",
+              "text": "error_code",
+              "type": "string"
+            },
+            {
+              "selector": "attributes.duration_ms",
+              "text": "duration_ms",
+              "type": "number"
+            },
+            {
+              "selector": "attributes.transport",
+              "text": "transport",
+              "type": "string"
+            },
+            {
+              "selector": "attributes.request_id",
+              "text": "request_id",
+              "type": "string"
+            },
+            {
+              "selector": "attributes.invocation_id",
+              "text": "invocation_id",
+              "type": "string"
+            },
+            {
+              "selector": "attributes.error_type",
+              "text": "error_type",
+              "type": "string"
+            }
+          ],
+          "computed_columns": [
+            {
+              "selector": "ts_ns / 1000000",
+              "text": "time",
+              "type": "timestamp_epoch"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "description": "Application and access logs exported over OTLP. Fields are already redacted at the source.",
+      "transformations": [
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "time",
+                "destinationType": "time"
+              }
+            ],
+            "fields": {}
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "ts_ns": true
+            },
+            "indexByName": {
+              "time": 0,
+              "level": 1,
+              "event": 2,
+              "tool": 3,
+              "outcome": 4,
+              "error_code": 5,
+              "error_type": 6,
+              "duration_ms": 7,
+              "transport": 8,
+              "request_id": 9,
+              "invocation_id": 10
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "type": "table",
+      "title": "Warnings and errors",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "parqtel-api"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 58,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "parqtel-api"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://parqtel:8080/api/v1/logs",
+          "url_options": {
+            "method": "GET",
+            "params": [
+              {
+                "key": "query",
+                "value": "{service.name=\"$service\"}"
+              },
+              {
+                "key": "severity_min",
+                "value": "13"
+              },
+              {
+                "key": "limit",
+                "value": "200"
+              },
+              {
+                "key": "start",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "end",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "data.logs",
+          "columns": [
+            {
+              "selector": "timestamp_ns",
+              "text": "ts_ns",
+              "type": "number"
+            },
+            {
+              "selector": "severity_text",
+              "text": "level",
+              "type": "string"
+            },
+            {
+              "selector": "body",
+              "text": "event",
+              "type": "string"
+            },
+            {
+              "selector": "attributes.tool_name",
+              "text": "tool",
+              "type": "string"
+            },
+            {
+              "selector": "attributes.outcome",
+              "text": "outcome",
+              "type": "string"
+            },
+            {
+              "selector": "attributes.error_code",
+              "text": "error_code",
+              "type": "string"
+            },
+            {
+              "selector": "attributes.duration_ms",
+              "text": "duration_ms",
+              "type": "number"
+            },
+            {
+              "selector": "attributes.transport",
+              "text": "transport",
+              "type": "string"
+            },
+            {
+              "selector": "attributes.request_id",
+              "text": "request_id",
+              "type": "string"
+            },
+            {
+              "selector": "attributes.invocation_id",
+              "text": "invocation_id",
+              "type": "string"
+            },
+            {
+              "selector": "attributes.error_type",
+              "text": "error_type",
+              "type": "string"
+            }
+          ],
+          "computed_columns": [
+            {
+              "selector": "ts_ns / 1000000",
+              "text": "time",
+              "type": "timestamp_epoch"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "description": "Includes tool_execution_failed (upstream faults) and audit_write_failed lines.",
+      "transformations": [
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "time",
+                "destinationType": "time"
+              }
+            ],
+            "fields": {}
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "ts_ns": true
+            },
+            "indexByName": {
+              "time": 0,
+              "level": 1,
+              "event": 2,
+              "tool": 3,
+              "outcome": 4,
+              "error_code": 5,
+              "error_type": 6,
+              "duration_ms": 7,
+              "transport": 8,
+              "request_id": 9,
+              "invocation_id": 10
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

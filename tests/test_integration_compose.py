@@ -11,6 +11,7 @@ backends, upstream misses surface as gateway 404s, and telemetry lands in parqte
 
 from __future__ import annotations
 
+import json
 import os
 import time
 
@@ -72,3 +73,102 @@ def test_int_04_metrics_queryable_in_parqtel() -> None:
             return
         time.sleep(2)
     pytest.fail("gateway_tool_invocations_total did not appear in parqtel within 30s")
+
+
+def _eventually(check, timeout: float = 30):
+    """Poll ``check`` until it returns a truthy value; exporters batch for up to 10s."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        result = check()
+        if result:
+            return result
+        time.sleep(2)
+    return None
+
+
+# INT-05: an invocation's log line reaches parqtel with the same trace id as its audit line.
+@pytest.mark.skipif(not PARQTEL, reason="set PARQTEL_URL to check telemetry ingestion")
+def test_int_05_log_joins_trace_in_parqtel() -> None:
+    response = invoke("get_work_item", {"work_item_id": "WI-1002"})
+    invocation_id = response.json()["invocation_id"]
+    now = int(time.time())
+
+    def find():
+        body = httpx.get(
+            f"{PARQTEL}/api/v1/logs",
+            params={
+                # search= only matches the body; attributes are filtered inside the selector.
+                "query": (
+                    '{service.name="shared-engineering-tool-gateway", '
+                    f'invocation_id="{invocation_id}"}}'
+                ),
+                "start": now - 300,
+                "end": now + 60,
+                "limit": 5,
+            },
+            timeout=10,
+        ).json()
+        logs = [log for log in body["data"]["logs"] if log["body"] == "tool_invocation"]
+        return logs[0] if logs else None
+
+    log = _eventually(find)
+    assert log, "the tool_invocation log line did not reach parqtel within 30s"
+    trace_id = bytes(log["trace_id"]).hex()
+    assert trace_id != "0" * 32
+    spans = httpx.get(
+        f"{PARQTEL}/v1/traces/search",
+        params={"trace_id": trace_id, "start": now - 300, "end": now + 60},
+        timeout=10,
+    ).json()["data"]["spans"]
+    assert "gateway.invoke" in {span["operation_name"] for span in spans}
+
+
+GRAFANA = os.getenv("GRAFANA_URL", "")
+GRAFANA_AUTH = ("admin", os.getenv("GRAFANA_ADMIN_PASSWORD", "local-dev-grafana-pass"))
+
+
+# INT-06: every panel of the provisioned dashboard returns data through Grafana for the gateway.
+@pytest.mark.skipif(not GRAFANA, reason="set GRAFANA_URL to check the Grafana dashboard")
+def test_int_06_every_dashboard_panel_returns_data() -> None:
+    for tool in ("get_work_item", "get_repository_info", "search_documentation"):
+        payload = {
+            "get_work_item": {"work_item_id": "WI-1001"},
+            "get_repository_info": {"repository_id": "payments-api"},
+            "search_documentation": {"query": "health"},
+        }[tool]
+        invoke(tool, payload)
+    invoke("get_work_item", {"work_item_id": "WI-9999"})
+    dashboard = httpx.get(
+        f"{GRAFANA}/api/dashboards/uid/shared-tool-gateway", auth=GRAFANA_AUTH, timeout=10
+    ).json()["dashboard"]
+    # Panels that are empty by design when nothing has gone wrong.
+    may_be_empty = {"Warnings and errors"}
+    now = int(time.time() * 1000)
+
+    def rows(target: dict) -> int:
+        raw = json.dumps(target)
+        for key, value in {
+            "$service": "shared-engineering-tool-gateway",
+            "$tool": ".*",
+            "$__rate_interval": "1m",
+            "$__range": "3600s",
+            "${__from:date:seconds}": str(now // 1000 - 3600),
+            "${__to:date:seconds}": str(now // 1000 + 60),
+        }.items():
+            raw = raw.replace(key, value)
+        result = httpx.post(
+            f"{GRAFANA}/api/ds/query",
+            json={"from": str(now - 3_600_000), "to": str(now), "queries": [json.loads(raw)]},
+            auth=GRAFANA_AUTH,
+            timeout=30,
+        ).json()["results"]["A"]
+        assert not result.get("error"), result.get("error")
+        return sum(len(f["data"]["values"][0]) for f in result["frames"] if f["data"]["values"])
+
+    panels = [p for p in dashboard["panels"] if p["type"] != "row"]
+    assert panels
+    for panel in panels:
+        if panel["title"] in may_be_empty:
+            continue
+        counted = _eventually(lambda panel=panel: rows(panel["targets"][0]))
+        assert counted, f"panel {panel['title']!r} returned no data"

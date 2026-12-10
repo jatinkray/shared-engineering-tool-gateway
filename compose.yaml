@@ -1,10 +1,11 @@
-# Local stack: the gateway on real backends (Gitea, Meilisearch), with telemetry in parqtel.
+# Local stack: the gateway on real backends (Gitea, Meilisearch), with telemetry in parqtel and
+# dashboards in Grafana.
 #
-#   docker compose up --build        # gateway :8000, parqtel UI :8080/ui, Gitea :3000
+#   docker compose up --build        # gateway :8000, Grafana :3001, parqtel UI :8080/ui, Gitea :3000
 #   docker compose down -v           # remove containers and all seeded data
 #
 # All data is fictional and seeded from the gateway's packaged sample data. Credentials below are
-# local-only defaults; override them in compose/.env (see compose/.env.example).
+# local-only defaults; override them in .env (see compose.env.example).
 
 name: tool-gateway
 
@@ -22,9 +23,10 @@ services:
       MEILI_URL: http://meilisearch:7700
       MEILI_KEY: *meili-key
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      # parqtel accepts OTLP over HTTP on its main port.
+      # parqtel accepts OTLP over HTTP on its main port, for all three signals.
       OTEL_TRACES_EXPORTER: otlp
       OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
       OTEL_EXPORTER_OTLP_ENDPOINT: http://parqtel:8080
       OTEL_SERVICE_NAME: shared-engineering-tool-gateway
     volumes:
@@ -51,9 +53,16 @@ services:
       # Shorter than the 3s stubbed delay, so the slow stub exercises the timeout path.
       TOOL_HTTP_TIMEOUT: "1"
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Same parqtel as the main gateway; the service name keeps the two apart on the dashboard.
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://parqtel:8080
+      OTEL_SERVICE_NAME: shared-engineering-tool-gateway-faults
     volumes: [gateway-faults-audit:/app/var]
     depends_on:
       wiremock: { condition: service_healthy }
+      parqtel: { condition: service_healthy }
 
   wiremock:
     profiles: [faults]
@@ -144,10 +153,36 @@ services:
       timeout: 3s
       retries: 30
 
+  grafana:
+    # Infinity 4.1 (logs and spans) needs Grafana 11.6.11 or newer.
+    image: grafana/grafana:13.3.3
+    ports: ["3001:3000"]
+    environment:
+      GF_PLUGINS_PREINSTALL_SYNC: yesoreyeram-infinity-datasource@4.1.9
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-local-dev-grafana-pass}
+      # Local only: read-only anonymous viewing, so the dashboard opens without a login.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/shared-tool-gateway.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./compose/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./compose/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      parqtel: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
 volumes:
   gateway-audit:
   gateway-faults-audit:
   gitea-data:
+  grafana-data:
   meili-data:
   parqtel-data:
   seed-shared:

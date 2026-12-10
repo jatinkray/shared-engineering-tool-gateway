@@ -1,0 +1,26 @@
+# Two datasources over the same parqtel instance, one per query surface it exposes:
+#   parqtel-metrics: its Prometheus-compatible API (/api/v1/query*), for metrics.
+#   parqtel-api:     its JSON APIs (/api/v1/logs, /v1/traces/search), for logs and spans, via Infinity.
+apiVersion: 1
+
+datasources:
+  - name: parqtel-metrics
+    uid: parqtel-metrics
+    type: prometheus
+    access: proxy
+    url: http://parqtel:8080
+    isDefault: true
+    jsonData:
+      httpMethod: GET
+      timeInterval: 10s   # the gateway exports metrics every 10s
+    editable: false
+
+  - name: parqtel-api
+    uid: parqtel-api
+    type: yesoreyeram-infinity-datasource
+    access: proxy
+    url: http://parqtel:8080
+    jsonData:
+      # Infinity only calls hosts on this list, so a dashboard edit cannot point it elsewhere.
+      allowedHosts: ["http://parqtel:8080"]
+    editable: false

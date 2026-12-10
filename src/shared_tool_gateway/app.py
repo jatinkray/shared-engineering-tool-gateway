@@ -125,7 +125,7 @@ def create_app(
     settings = settings or Settings.from_env()
     configure_logging(settings.log_level)
     configure_telemetry()
-    tool_registry = registry or build_default_registry()
+    tool_registry = registry or build_default_registry(settings=settings)
     sink = audit_sink or JsonlAuditSink(settings.audit_log_path)
     service = GatewayService(tool_registry, sink)
 

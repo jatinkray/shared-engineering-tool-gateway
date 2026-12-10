@@ -26,7 +26,7 @@ async def _serve() -> None:
     # Bound before server.run, so every task the server starts inherits it.
     bind_transport("mcp-stdio")
     configure_telemetry()
-    registry = build_default_registry()
+    registry = build_default_registry(settings=settings)
     service = GatewayService(registry, JsonlAuditSink(settings.audit_log_path))
     server = build_mcp_server(service, registry)
     try:

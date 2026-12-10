@@ -15,9 +15,7 @@ class SearchDocumentationInput(BaseModel):
 
 class SearchDocumentationTool(EngineeringTool):
     name = "search_documentation"
-    description = (
-        "Search fictional technical documentation by words in title, summary, content, or tags."
-    )
+    description = "Search technical documentation by words in title, summary, content, or tags."
     input_model = SearchDocumentationInput
 
     def __init__(self, data: dict[str, Any]) -> None:

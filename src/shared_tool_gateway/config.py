@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+_BACKENDS = {"sample", "real"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -13,6 +15,15 @@ class Settings:
     host: str = "127.0.0.1"
     port: int = 8000
     audit_log_path: str = "./var/invocations.jsonl"
+    # "sample" serves packaged fixtures; "real" calls Gitea and Meilisearch over HTTP.
+    tool_backend: str = "sample"
+    tool_http_timeout: float = 5.0
+    gitea_url: str = ""
+    gitea_token: str = field(default="", repr=False)
+    gitea_org: str = "engineering"
+    meili_url: str = ""
+    meili_key: str = field(default="", repr=False)
+    meili_index: str = "documentation"
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -26,11 +37,40 @@ class Settings:
         audit_log_path = os.getenv("AUDIT_LOG_PATH", "./var/invocations.jsonl").strip()
         if not audit_log_path:
             raise ValueError("AUDIT_LOG_PATH must not be empty")
-
-        return cls(
+        tool_backend = os.getenv("TOOL_BACKEND", "sample").strip().lower()
+        if tool_backend not in _BACKENDS:
+            raise ValueError("TOOL_BACKEND must be 'sample' or 'real'")
+        try:
+            timeout = float(os.getenv("TOOL_HTTP_TIMEOUT", "5"))
+        except ValueError as exc:
+            raise ValueError("TOOL_HTTP_TIMEOUT must be a number of seconds") from exc
+        if timeout <= 0:
+            raise ValueError("TOOL_HTTP_TIMEOUT must be greater than 0")
+        settings = cls(
             app_env=os.getenv("APP_ENV", "local"),
             log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
             host=os.getenv("HOST", "127.0.0.1"),
             port=port,
             audit_log_path=audit_log_path,
+            tool_backend=tool_backend,
+            tool_http_timeout=timeout,
+            gitea_url=os.getenv("GITEA_URL", "").strip().rstrip("/"),
+            gitea_token=os.getenv("GITEA_TOKEN", "").strip(),
+            gitea_org=os.getenv("GITEA_ORG", "engineering").strip(),
+            meili_url=os.getenv("MEILI_URL", "").strip().rstrip("/"),
+            meili_key=os.getenv("MEILI_KEY", "").strip(),
+            meili_index=os.getenv("MEILI_INDEX", "documentation").strip(),
         )
+        if tool_backend == "real":
+            # Fail at startup, not on the first tool call, when the real backend is half-configured.
+            missing = [
+                name
+                for name, value in (
+                    ("GITEA_URL", settings.gitea_url),
+                    ("MEILI_URL", settings.meili_url),
+                )
+                if not value
+            ]
+            if missing:
+                raise ValueError(f"TOOL_BACKEND=real requires {', '.join(missing)}")
+        return settings

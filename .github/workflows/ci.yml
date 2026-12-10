@@ -1,0 +1,120 @@
+name: gateway-ci
+
+on:
+  push:
+  pull_request:
+  # The release workflow calls this one, so a tag is released only after the full pipeline passes.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # The workflow name keeps a release's nested CI run from cancelling the tag's own CI run.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check .
+      - name: Format check
+        run: ruff format --check .
+      - name: Type check (strict)
+        run: mypy
+
+  test:
+    needs: lint-and-typecheck
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+      - name: Tests with branch coverage gate
+        run: pytest --cov=shared_tool_gateway --cov-report=term-missing --cov-fail-under=90
+
+  package-and-security:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Build wheel and sdist
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build
+      - name: Install the wheel into a clean venv (no dev extras) and smoke-test entry points
+        run: |
+          python -m venv /tmp/smoke
+          /tmp/smoke/bin/pip install -q dist/*.whl
+          PORT=8099 AUDIT_LOG_PATH=/tmp/smoke/a.jsonl /tmp/smoke/bin/shared-tool-gateway-serve &
+          for i in $(seq 1 40); do curl -sf localhost:8099/health && break; sleep 0.5; done
+          curl -sf localhost:8099/v1/tools > /dev/null
+          curl -sf localhost:8099/v1/invoke -H 'Content-Type: application/json' \
+            -d '{"tool_name":"get_work_item","input":{"work_item_id":"WI-1001"}}' | grep -q '"ok":true'
+          kill %1 || true
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
+            | AUDIT_LOG_PATH=/tmp/smoke/s.jsonl timeout 10 /tmp/smoke/bin/shared-tool-gateway-mcp | grep -q '"id":1'
+      - name: Dependency audit (runtime set, from the built wheel)
+        run: |
+          python -m venv /tmp/auditenv
+          /tmp/auditenv/bin/pip install -q dist/*.whl pip-audit
+          /tmp/auditenv/bin/pip freeze | grep -v '^shared-engineering-tool-gateway' > /tmp/deps.txt
+          /tmp/auditenv/bin/pip-audit --strict -r /tmp/deps.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  container:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+          config: .hadolint.yaml
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image (loaded locally, not pushed)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: shared-engineering-tool-gateway:ci
+      - name: Scan image for fixable CRITICAL and HIGH CVEs
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: shared-engineering-tool-gateway:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+      - name: Run the container and verify health, invoke, and the audit volume
+        run: |
+          mkdir -p "$RUNNER_TEMP/var" && chmod 777 "$RUNNER_TEMP/var"
+          CID=$(docker run -d -p 8098:8000 -v "$RUNNER_TEMP/var:/app/var" shared-engineering-tool-gateway:ci)
+          for i in $(seq 1 60); do curl -sf localhost:8098/health && break; sleep 1; done
+          curl -sf localhost:8098/v1/invoke -H 'Content-Type: application/json' \
+            -d '{"tool_name":"get_work_item","input":{"work_item_id":"WI-1001"}}' | grep -q '"ok":true'
+          test "$(wc -l < "$RUNNER_TEMP/var/invocations.jsonl")" -ge 1
+          docker stop "$CID"

@@ -1,0 +1,51 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Tag must match the package version
+        run: |
+          python - <<'PY'
+          import os, tomllib, sys
+          tag = os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          version = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
+          if tag != version:
+              sys.exit(f"tag {tag} does not match pyproject version {version}")
+          print(f"tag and package version agree: {version}")
+          PY
+
+  # Full CI: lint, tests with coverage, wheel smoke tests, pip-audit, and the container checks.
+  # Its package job uploads the wheel and sdist as the `dist` artifact.
+  ci:
+    needs: verify-tag
+    uses: ./.github/workflows/ci.yml
+
+  github-release:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Create GitHub Release with artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # No checkout in this job, so gh needs the repository named explicitly.
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
